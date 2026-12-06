@@ -3,6 +3,7 @@ package negocio
 import (
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -59,8 +60,10 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 			s.registrarAuditoria(fmt.Sprintf("403_FORBIDDEN usuario=%s rol=%s intento=enviar", usr.ID, usr.Rol))
 			return dominio.RespuestaServidor{Exito: false, Codigo: 403, Mensaje: "[C-04] Acceso denegado: el rol supervisor no puede enviar correos operativos."}
 		}
-		if req.Correo.Destinatario == "" || req.Correo.Asunto == "" {
-			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Destinatario y asunto son obligatorios."}
+		if strings.TrimSpace(req.Correo.Destinatario) == "" ||
+			strings.TrimSpace(req.Correo.Asunto) == "" ||
+			strings.TrimSpace(req.Correo.Cuerpo) == "" {
+			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Destinatario, asunto y cuerpo son obligatorios."}
 		}
 		if !s.auth.ExisteUsuario(req.Correo.Destinatario) {
 			return dominio.RespuestaServidor{Exito: false, Codigo: 404, Mensaje: "Destinatario no existe."}
