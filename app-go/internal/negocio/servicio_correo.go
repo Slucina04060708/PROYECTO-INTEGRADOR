@@ -3,6 +3,7 @@ package negocio
 import (
 	"fmt"
 	"log"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -15,16 +16,27 @@ type ServicioCorreo struct {
 	repo     almacenamiento.RepositorioCorreo
 	auth     seguridad.ValidadorAuth
 	contador uint64
+	muLogs   sync.Mutex
 	logs     []string
 }
 
 func NuevoServicioCorreo(repo almacenamiento.RepositorioCorreo, auth seguridad.ValidadorAuth) *ServicioCorreo {
-	return &ServicioCorreo{repo: repo, auth: auth}
+	var inicial uint64
+	if contadorRepo, ok := repo.(interface{ TotalCorreos() int }); ok {
+		inicial = uint64(contadorRepo.TotalCorreos())
+	}
+	return &ServicioCorreo{
+		repo:     repo,
+		auth:     auth,
+		contador: inicial,
+	}
 }
 
 func (s *ServicioCorreo) registrarAuditoria(evento string) {
 	linea := fmt.Sprintf("[%s] %s", time.Now().Format("15:04:05"), evento)
+	s.muLogs.Lock()
 	s.logs = append(s.logs, linea)
+	s.muLogs.Unlock()
 	log.Println(linea)
 }
 
@@ -57,7 +69,9 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 		req.Correo.ID = id
 		req.Correo.Remitente = usr.ID
 		req.Correo.FechaEnvio = time.Now()
-		s.repo.Guardar(req.Correo)
+		if err := s.repo.Guardar(req.Correo); err != nil {
+			return dominio.RespuestaServidor{Exito: false, Codigo: 500, Mensaje: "Error interno al persistir el correo."}
+		}
 		s.registrarAuditoria(fmt.Sprintf("CORREO_ENVIADO id=%s de=%s para=%s", id, usr.ID, req.Correo.Destinatario))
 		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: "Correo enviado con ID " + id}
 
@@ -85,7 +99,9 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 			return dominio.RespuestaServidor{Exito: false, Codigo: 403, Mensaje: "[C-04] Acceso denegado (403 Forbidden): este correo pertenece a otro colaborador."}
 		}
 		if correo.Destinatario == usr.ID {
-			s.repo.ActualizarEstadoLeido(req.IDCorreo)
+			if err := s.repo.ActualizarEstadoLeido(req.IDCorreo); err != nil {
+				return dominio.RespuestaServidor{Exito: false, Codigo: 500, Mensaje: "Error interno al actualizar estado de lectura."}
+			}
 			correo.Leido = true
 		}
 		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: "Mensaje recuperado", Correo: &correo}
@@ -99,7 +115,9 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 			s.registrarAuditoria(fmt.Sprintf("403_FORBIDDEN usuario=%s intento eliminar correo ajeno %s", usr.ID, req.IDCorreo))
 			return dominio.RespuestaServidor{Exito: false, Codigo: 403, Mensaje: "[C-04] Acceso denegado (403 Forbidden): no puede eliminar correos ajenos."}
 		}
-		s.repo.EliminarLogico(req.IDCorreo)
+		if err := s.repo.EliminarLogico(req.IDCorreo); err != nil {
+			return dominio.RespuestaServidor{Exito: false, Codigo: 500, Mensaje: "Error interno al eliminar el correo."}
+		}
 		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: "Mensaje eliminado lógicamente"}
 
 	case "ver_auditoria":
@@ -107,7 +125,10 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 			s.registrarAuditoria(fmt.Sprintf("403_FORBIDDEN usuario=%s rol=%s intento=ver_auditoria", usr.ID, usr.Rol))
 			return dominio.RespuestaServidor{Exito: false, Codigo: 403, Mensaje: "[C-04] Acceso denegado (403 Forbidden): módulo exclusivo para Supervisor Técnico."}
 		}
-		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: fmt.Sprintf("Registros de auditoría (%d eventos)", len(s.logs))}
+		s.muLogs.Lock()
+		totalLogs := len(s.logs)
+		s.muLogs.Unlock()
+		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: fmt.Sprintf("Registros de auditoría (%d eventos)", totalLogs)}
 	}
 
 	return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Acción no reconocida"}
