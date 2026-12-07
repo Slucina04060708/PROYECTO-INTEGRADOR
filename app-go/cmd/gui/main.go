@@ -81,14 +81,26 @@ func (p *pasarela) protegido(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Sin caché: el navegador siempre carga la interfaz de la versión que está corriendo.
 		w.Header().Set("Cache-Control", "no-store")
-		if r.Host != p.hostPermiso {
+		hostNombre, _, errHost := net.SplitHostPort(r.Host)
+		if errHost != nil {
+			hostNombre = r.Host
+		}
+		if r.Host != p.hostPermiso &&
+			!strings.HasSuffix(hostNombre, ".app.github.dev") &&
+			!strings.HasSuffix(hostNombre, ".github.dev") {
 			http.Error(w, "host no permitido", http.StatusForbidden)
 			return
 		}
 		if r.Method == http.MethodPost {
 			if origen := r.Header.Get("Origin"); origen != "" {
 				u, err := url.Parse(origen)
-				if err != nil || u.Host != p.hostPermiso {
+				origNombre, _, errOrig := net.SplitHostPort(u.Host)
+				if errOrig != nil {
+					origNombre = u.Host
+				}
+				if err != nil || (u.Host != p.hostPermiso &&
+					!strings.HasSuffix(origNombre, ".app.github.dev") &&
+					!strings.HasSuffix(origNombre, ".github.dev")) {
 					http.Error(w, "origen no permitido", http.StatusForbidden)
 					return
 				}
