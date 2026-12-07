@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 *.exe
 base_usuarios.json
+.env
+app-go/data/
