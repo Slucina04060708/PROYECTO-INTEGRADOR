@@ -16,13 +16,60 @@ Este proyecto consiste en el diseño e implementación de una aplicación client
 ## Tablero de seguimiento de tareas
 | Por Hacer (To Do) | En Proceso (In Progress) | Completado (Done) |
 | :--- | :--- | :--- |
-| - Diseño de casos de uso y flujos de mensajería (Camila Paucar)<br><br>- Definición del modelo de datos e integración con FastAPI (Camila Paucar)<br><br>- Implementación de la persistencia de datos en Go (Santiago Lucina)<br><br>- Pruebas de concurrencia mediante goroutines y canales (Santiago Lucina) | - Configuración del repositorio Git inicial con README, licencia y tablero (Pamela Toapanta)<br><br>- Despliegue de la infraestructura de red en dos sedes con OpenWrt, OSPF y VLANs (Pamela Toapanta)<br><br>- Modelado de POO en Go, structs y composición (Santiago Lucina) | - Selección del sistema de correos internos y análisis del problema (Camila Paucar)<br><br>- Redacción de los requisitos funcionales de software (Santiago Lucina)<br><br>- Elaboración del cronograma y diagrama de Gantt (Pamela Toapanta)<br><br>- Definición de actores, roles y consideraciones éticas (Equipo)<br><br>- Creación del diagrama de clases UML preliminar (Equipo) |
+| *Sin tareas pendientes (Proyecto Fase 4 finalizado)* | - Revisión final de formato APA y exportación de `Fase4_POO_Grupo7.pdf` (Pamela Toapanta) | - Selección del sistema de correos internos y análisis del problema (Camila Paucar)<br><br>- Diseño de casos de uso, flujos de mensajería y modelo de datos con FastAPI (Camila Paucar)<br><br>- Redacción de requisitos funcionales y no funcionales (Santiago Lucina)<br><br>- Elaboración del cronograma, diagrama de Gantt y configuración inicial del repositorio (Pamela Toapanta)<br><br>- Definición de actores, roles, consideraciones éticas y diagrama de clases UML actualizado (Equipo)<br><br>- Implementación de persistencia cifrada (`AES-256-GCM`), concurrencia y pruebas unitarias en Go (Camila Paucar)<br><br>- Despliegue y ejecución cliente-servidor en dos equipos físicos en red LAN (Santiago Lucina y Pamela Toapanta)<br><br>- Desarrollo e integración de clientes CLI (`cmd/client`) e interfaz gráfica web (`cmd/gui`) (Pamela Toapanta) |
 
 ## Video Explicativo:
 https://drive.google.com/file/d/1fxkeK9a3nD_wC4BHaLp9tCqehMOz-OfU/view?usp=sharing
 
-## Fase 3
--Fase 3_POO: https://drive.google.com/file/d/1-c-NxG_Ft8bFMtjgA_O3_mFTx7bPAO8c/view?usp=sharing 
+## Entregables por Fase
+- **Fase 3 POO:**: https://drive.google.com/file/d/1-c-NxG_Ft8bFMtjgA_O3_mFTx7bPAO8c/view?usp=sharing
+
+- **Fase 4 POO:**:
+
+## Estructura de Carpetas del Proyecto
+```text
+PROYECTO-INTEGRADOR/
+├── app-go/
+│   ├── cmd/
+│   │   ├── client/
+│   │   │   └── main.go                  # Punto de entrada del cliente de consola (ConsolaCLI)
+│   │   ├── gui/
+│   │   │   ├── web/                     # Recursos estáticos HTML/CSS/JS de la interfaz gráfica
+│   │   │   ├── iniciar-todo.bat         # Script de arranque rápido en Windows
+│   │   │   ├── LEEME.md                 # Guía rápida de uso de la interfaz web
+│   │   │   └── main.go                  # Punto de entrada del cliente con interfaz gráfica web
+│   │   └── server/
+│   │       └── main.go                  # Punto de entrada del servidor concurrente de correos
+│   ├── data/
+│   │   └── correos.json                 # Almacenamiento persistente cifrado con AES-256-GCM
+│   ├── internal/
+│   │   ├── almacenamiento/
+│   │   │   ├── repositorio_archivo.go   # Persistencia cifrada en disco y escritura atómica (.tmp)
+│   │   │   └── repositorio.go           # Interfaz RepositorioCorreo y RepositorioMemoria
+│   │   ├── dominio/
+│   │   │   └── modelos.go               # Estructuras base (Usuario, Correo, SolicitudCorreo, RespuestaServidor)
+│   │   ├── negocio/
+│   │   │   ├── servicio_correo.go       # Reglas de negocio, control por roles y auditoría concurrente
+│   │   │   └── servicio_correo_test.go  # Pruebas unitarias automatizadas del paquete negocio
+│   │   ├── red/
+│   │   │   ├── cliente.go               # Lógica de comunicación TCP/HTTP del cliente
+│   │   │   ├── consola.go               # Menús e interacción del cliente en consola
+│   │   │   └── servidor.go              # Servidor TCP/HTTP concurrente con goroutines y recover()
+│   │   └── seguridad/
+│   │       └── cliente_fastapi.go       # Cliente HTTP para validación de tokens contra FastAPI
+│   └── go.mod                           # Definición del módulo y dependencias en Go
+├── auth-service/
+│   ├── app/                             # Lógica, rutas y modelos del microservicio en FastAPI
+│   └── requirements.txt                 # Dependencias de Python (FastAPI, Uvicorn, etc.)
+├── docs/
+│   ├── Fase3_POO_Grupo_7.pdf            # Entregable técnico de la Fase 3
+│   ├── Fase4_POO_Grupo7.pdf             # Entregable técnico final de la Fase 4
+│   └── ...                              # Diagramas UML, topologías Packet Tracer y entregables previos
+├── .env.example                         # Plantilla de variables de entorno para servidor y cliente
+├── .gitignore                           # Exclusión de archivos sensibles (.env, binarios, datos locales)
+├── LICENSE                              # Licencia del repositorio
+└── README.md                            # Documentación general y guía de ejecución
+```
 
 ## Arquitectura y Ejecución del Servidor (Go)
 El servidor backend está estructurado modularmente dentro de `app-go/internal/`:
@@ -57,6 +104,4 @@ Copia `.env.example` a `.env` en la raíz del proyecto antes de ejecutar:
 ```bash
 cd app-go
 go test -v ./...
-
-## Fase 4
--Fase 4_POO:
+```
