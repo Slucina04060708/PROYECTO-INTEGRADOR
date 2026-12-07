@@ -23,3 +23,40 @@ https://drive.google.com/file/d/1fxkeK9a3nD_wC4BHaLp9tCqehMOz-OfU/view?usp=shari
 
 ## Fase 3
 -Fase 3_POO: https://drive.google.com/file/d/1-c-NxG_Ft8bFMtjgA_O3_mFTx7bPAO8c/view?usp=sharing 
+
+## Arquitectura y Ejecución del Servidor (Go)
+El servidor backend está estructurado modularmente dentro de `app-go/internal/`:
+- **`dominio/`**: Estructuras base del sistema (`Usuario`, `Correo`, `SolicitudCorreo`, `RespuestaServidor`).
+- **`almacenamiento/`**: Interfaz `RepositorioCorreo` con persistencia en memoria (`RepositorioMemoria`) y almacenamiento cifrado en disco mediante AES-256-GCM (`RepositorioArchivo` en `data/correos.json`).
+- **`negocio/`**: Reglas de negocio, control de acceso por roles y auditoría concurrente (`ServicioCorreo`).
+- **`seguridad/`**: Cliente HTTP (`ClienteFastAPI`) para autenticación y validación de tokens JWT contra el servicio en Python.
+- **`red/`**: Servidor concurrente (`ServidorCorreo`) y clientes (`ConsolaCLI` e interfaz gráfica web en `cmd/gui`).
+
+### Requisitos Previos
+- **Go** 1.21 o superior.
+- **Python** 3.10 o superior con **FastAPI** y **Uvicorn** instalados.
+- Archivo `.env` configurado a partir de `.env.example` en la raíz del proyecto.
+
+### Cómo Ejecutar el Servidor
+1. Levantar el servicio de autenticación FastAPI (`auth-service`) en el puerto `8000`.
+2. En otra terminal, ubicarse en `app-go` y ejecutar el servidor de correos:
+```bash
+cd app-go
+go run ./cmd/server
+```
+## Variables de Entorno
+Copia `.env.example` a `.env` en la raíz del proyecto antes de ejecutar:
+* `SERVER_ADDR`: Dirección y puerto de escucha del servidor Go (`0.0.0.0:8080`).
+* `SERVER_URL`: URL del servidor Go para los clientes (ej. `http://192.168.18.54:8080`).
+* `AUTH_URL`: URL del servicio de autenticación FastAPI (`http://127.0.0.1:8000`).
+* `DATA_FILE`: Ruta del almacenamiento cifrado (`data/correos.json`).
+* `AUTH_TIMEOUT_SEG`: Tiempo máximo de espera hacia FastAPI en segundos.
+* `DATA_ENCRYPTION_KEY`: Clave de 32 bytes para cifrado `AES-256-GCM`.
+
+## Ejecución de Pruebas
+```bash
+cd app-go
+go test -v ./...
+
+## Fase 4
+-Fase 4_POO:
