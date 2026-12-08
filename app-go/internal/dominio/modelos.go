@@ -19,7 +19,7 @@ type Correo struct {
 }
 
 type SolicitudCorreo struct {
-	Accion   string `json:"accion"` // "login", "enviar", "entrada", "salida", "leer", "eliminar", "panel_auditoria"
+	Accion   string `json:"accion"` // "login", "enviar", "entrada", "salida", "leer", "eliminar", "ver_auditoria"
 	Token    string `json:"token"`
 	Usuario  string `json:"usuario,omitempty"`
 	Password string `json:"password,omitempty"`
@@ -35,4 +35,6 @@ type RespuestaServidor struct {
 	Rol     string   `json:"rol,omitempty"`
 	Correos []Correo `json:"correos,omitempty"`
 	Correo  *Correo  `json:"correo,omitempty"`
+	// Registros lleva la bitácora de auditoría (solo la acción "ver_auditoria", solo supervisor).
+	Registros []string `json:"registros,omitempty"`
 }

@@ -142,7 +142,9 @@ svg.ico { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: non
 .mensaje-form.error { background: var(--error-fondo); color: var(--error); border: 1px solid #efc5bf; }
 .mensaje-form.info { background: var(--menta); color: var(--tinta); border: 1px solid var(--borde); }
 .mensaje-form.ok { background: var(--ok-fondo); color: #1f5c3a; border: 1px solid #b7dcc5; }
-.panel-info { max-width: 640px; }
+.panel-info { max-width: 900px; }
+.registros { margin: 12px 0 0; padding-left: 28px; font-family: ui-monospace, Consolas, "Courier New", monospace; font-size: 13px; line-height: 1.6; }
+.registros li { overflow-wrap: anywhere; }
 .panel-info h3 { margin-top: 0; }
 .cargando { color: var(--tinta-suave); padding: 24px 0; }
 dialog { border: 0; border-radius: 14px; padding: 22px; box-shadow: var(--sombra); max-width: 420px; color: var(--tinta); }
@@ -159,9 +161,19 @@ dialog .barra-botones { margin-top: 18px; }
   .lateral nav { flex-direction: row; flex-wrap: wrap; }
   .espacio, .perfil small { display: none; }
   .perfil { border: 0; padding: 0 6px; }
-  .fila { grid-template-columns: 78px 36px 1fr auto 34px; }
-  .fila .remitente, .fila .btn-papelera { display: none; }
+  /* En pantallas estrechas la fila pasa a tres renglones: siempre se ve quién envía y se puede eliminar. */
+  .fila { grid-template-columns: 36px 1fr auto 34px 34px; grid-template-areas: "ava rem hor est del" ". lec lec lec lec" ". abr abr abr abr"; row-gap: 4px; }
+  .fila > :nth-child(1) { grid-area: lec; }
+  .fila > :nth-child(2) { grid-area: ava; }
+  .fila > :nth-child(3) { grid-area: rem; }
+  .fila > :nth-child(4) { grid-area: abr; }
+  .fila > :nth-child(5) { grid-area: hor; }
+  .fila > :nth-child(6) { grid-area: est; }
+  .fila > :nth-child(7) { grid-area: del; }
+  .fila > span:empty { display: none; }
   .buscador { width: 100%; }
 }
 @media (prefers-reduced-motion: no-preference) { .fila, .btn, .item-menu { transition: background .15s, border-color .15s, box-shadow .15s; } }
-[data-foco]:focus { outline: none; }
+[data-foco]:focus, #principal:focus { outline: none; }
+.saltar { position: absolute; left: -9999px; top: 8px; z-index: 30; background: #fff; color: var(--tinta); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+.saltar:focus { left: 8px; }

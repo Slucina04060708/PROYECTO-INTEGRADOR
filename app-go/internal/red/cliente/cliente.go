@@ -9,6 +9,10 @@ import (
 	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/dominio"
 )
 
+// clienteHTTP tiene tiempo de espera: si el servidor se cuelga, el cliente (y la interfaz web,
+// que atiende cada sesión con un cerrojo) responde con un error 503 en vez de quedarse bloqueado.
+var clienteHTTP = &http.Client{Timeout: 15 * time.Second}
+
 type ClienteCorreo struct {
 	URLServidor     string
 	TokenSesion     string
@@ -31,7 +35,7 @@ func (c *ClienteCorreo) EnviarSolicitud(req dominio.SolicitudCorreo) dominio.Res
 	req.Token = c.TokenSesion
 
 	body, _ := json.Marshal(req)
-	resp, err := http.Post(c.URLServidor+"/api", "application/json", bytes.NewBuffer(body))
+	resp, err := clienteHTTP.Post(c.URLServidor+"/api", "application/json", bytes.NewBuffer(body))
 	if err != nil {
 		return dominio.RespuestaServidor{Exito: false, Codigo: 503, Mensaje: "No se pudo conectar al servidor Go"}
 	}

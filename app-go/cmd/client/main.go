@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/config"
 	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/dominio"
 	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/red/cliente"
 )
@@ -19,13 +20,13 @@ func leerLinea(scanner *bufio.Scanner, prompt string) string {
 	return strings.TrimSpace(scanner.Text())
 }
 
-func registrarEnFastAPI(usuario, password, rol string) {
+func registrarEnFastAPI(urlFastAPI, usuario, password, rol string) {
 	body, _ := json.Marshal(map[string]string{
 		"usuario":  usuario,
 		"password": password,
 		"rol":      rol,
 	})
-	resp, err := http.Post("http://127.0.0.1:8000/register", "application/json", bytes.NewBuffer(body))
+	resp, err := http.Post(urlFastAPI+"/register", "application/json", bytes.NewBuffer(body))
 	if err != nil {
 		fmt.Println("[ERROR 503] No se pudo conectar con el servicio de autenticación.")
 		return
@@ -43,7 +44,8 @@ func registrarEnFastAPI(usuario, password, rol string) {
 }
 
 func main() {
-	cli := cliente.NuevoClienteCorreo("http://127.0.0.1:8080")
+	cfg := config.Cargar()
+	cli := cliente.NuevoClienteCorreo(cfg.ServidorURL)
 	scanner := bufio.NewScanner(os.Stdin)
 
 	for {
@@ -66,7 +68,7 @@ func main() {
 				usr := leerLinea(scanner, "Nuevo usuario: ")
 				pwd := leerLinea(scanner, "Contraseña: ")
 				rol := leerLinea(scanner, "Rol (operativo / administrativo / supervisor): ")
-				registrarEnFastAPI(usr, pwd, rol)
+				registrarEnFastAPI(cfg.FastAPIURL, usr, pwd, rol)
 				continue
 			}
 
@@ -144,6 +146,9 @@ func main() {
 		case "6":
 			res := cli.EnviarSolicitud(dominio.SolicitudCorreo{Accion: "ver_auditoria"})
 			fmt.Printf("[%d] %s\n", res.Codigo, res.Mensaje)
+			for _, linea := range res.Registros {
+				fmt.Println("  " + linea)
+			}
 		case "0":
 			cli.TokenSesion = ""
 			fmt.Println("[OK] Sesión cerrada.")
