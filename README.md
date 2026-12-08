@@ -90,7 +90,14 @@ El servidor backend está estructurado modularmente dentro de `app-go/internal/`
 
 ### Cómo Ejecutar el Servidor
 1. Levantar el servicio de autenticación FastAPI (`auth-service`) en el puerto `8000`.
-2. En otra terminal, ubicarse en `app-go` y ejecutar el servidor de correos:
+
+   ```bash
+   cd auth-service
+   pip install -r requirements.txt
+   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+3. En otra terminal, ubicarse en `app-go` y ejecutar el servidor de correos:
 
 ```bash
 cd app-go
@@ -99,7 +106,7 @@ go run ./cmd/server
 
 ### Cómo Ejecutar el Cliente
 
-Istalación de dependencias del microservicio de autenticación:
+Instalación de dependencias del microservicio de autenticación:
 
 ```bash
 cd auth-service
@@ -124,7 +131,7 @@ Regístralos previamente en `auth-service` (`POST /register` en `http://127.0.0.
 Copia `.env.example` a `.env` en la raíz del proyecto antes de ejecutar:
 
 * `SERVER_ADDR`: Dirección y puerto de escucha del servidor Go (`0.0.0.0:8080`).
-* `SERVER_URL`: URL del servidor Go para los clientes (ej. `http://192.168.18.54:8080`).
+* `CLIENT_SERVER_URL`: URL del servidor Go para los clientes (ej. `http://192.168.18.54:8080`).
 * `AUTH_URL`: URL del servicio de autenticación FastAPI (`http://127.0.0.1:8000`).
 * `DATA_FILE`: Ruta del almacenamiento cifrado (`data/correos.json`).
 * `AUTH_TIMEOUT_SEG`: Tiempo máximo de espera hacia FastAPI en segundos.
