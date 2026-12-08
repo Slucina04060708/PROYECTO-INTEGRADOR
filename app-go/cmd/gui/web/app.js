@@ -115,8 +115,15 @@ function hora(iso, largo) {
   const hm = dosDig(d.getHours()) + ':' + dosDig(d.getMinutes());
   if (mismo(d, hoy)) return largo ? 'Hoy, ' + hm : hm;
   if (mismo(d, ayer)) return largo ? 'Ayer, ' + hm : 'Ayer';
-  const corto = d.toLocaleDateString('es', { day: 'numeric', month: 'short' }).replace('.', '');
+  const opciones = { day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== hoy.getFullYear()) opciones.year = 'numeric'; // sin año sería ambiguo
+  const corto = d.toLocaleDateString('es', opciones).replace('.', '');
   return largo ? corto + ', ' + hm : corto;
+}
+// Fecha y hora completas (marca de tiempo del correo, RF-SW-02.2 / 02.3).
+function fechaCompleta(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  return d.toLocaleString('es', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 const porFecha = (a, b) => new Date(b.fecha_envio) - new Date(a.fecha_envio);
 const noLeidos = () => estado.entrada.filter(c => !c.leido).length;
@@ -139,7 +146,7 @@ function mensajeAmable(res) {
     if (/servidor go/i.test(t)) return 'No se pudo conectar con el servidor de correo. Intente nuevamente en unos minutos o avise al área de sistemas.';
     return MSG_SIN_CONEXION;
   }
-  let m = (res.mensaje || 'No se pudo completar la acción.').replace(/^\s*\[(C-\d+|ERROR[^\]]*)\]\s*/i, '').replace(/^\d{3}:\s*/, '');
+  let m = (res.mensaje || 'No se pudo completar la acción.').replace(/^\s*\[(C-\d+|ERROR[^\]]*)\]\s*/i, '').replace(/^\d{3}:\s*/, '').replace(/\s*\(\d{3}\s[^)]*\)/g, '');
   const sinPunto = m.replace(/[.\s]+$/, '');
   if (res.codigo === 401 && /inactividad/i.test(m)) m = 'Su sesión se cerró por inactividad. Inicie sesión nuevamente.';
   else if (res.codigo === 401 && /token|sesi[oó]n/i.test(m)) m = 'Su sesión expiró o se abrió en otro equipo. Inicie sesión nuevamente.';
@@ -161,6 +168,7 @@ async function api(accion, datos) {
   return res;
 }
 function reiniciarSesionLocal() {
+  clearTimeout(temporizadorInactividad);
   try { sessionStorage.removeItem(clavePap()); sessionStorage.removeItem(claveFav()); } catch (e) { /* nada */ }
   Object.assign(estado, { usuario: '', rol: '', entrada: [], salida: [], busqueda: '', abierto: null, borrador: { para: '', asunto: '', cuerpo: '' } });
 }
@@ -218,11 +226,48 @@ function mostrarLogin(mensajeInicial, tipo) {
     campoClave('clave', 'Contraseña'),
     boton,
     h('div', { class: 'nota-seguridad' }, ico('shield'), 'Inicio de sesión protegido y verificado'),
+    h('p', { class: 'pie-login' }, '¿No tiene cuenta? ', h('button', { class: 'enlace', type: 'button', onclick: () => mostrarRegistro() }, 'Crear una cuenta')),
     h('p', { class: 'pie-login ayuda-campo', text: '¿Problemas para ingresar? Comuníquese con el área de sistemas.' }));
-  montar(h('main', { class: 'pantalla-login' }, h('div', { class: 'tarjeta-login' }, h('div', { class: 'ilustracion' }, ilustracion()), form)), 'Iniciar sesión');
+  montar(h('main', { class: 'pantalla-login', id: 'principal', tabindex: '-1' }, h('div', { class: 'tarjeta-login' }, h('div', { class: 'ilustracion' }, ilustracion()), form)), 'Iniciar sesión');
+}
+/* ---------- registro de usuario (opción [2] del cliente de consola; lo valida FastAPI, C-01) ---------- */
+function mostrarRegistro() {
+  estado.vista = 'registro';
+  const msg = h('div', { id: 'msg-registro', role: 'alert', hidden: true, class: 'mensaje-form error' });
+  const usuario = h('input', { id: 'usuario-nuevo', type: 'text', autocomplete: 'off', required: true });
+  const rol = h('select', { id: 'rol-nuevo' },
+    h('option', { value: 'operativo', text: 'Operativo' }),
+    h('option', { value: 'administrativo', text: 'Administrativo' }),
+    h('option', { value: 'supervisor', text: 'Supervisor (solo auditoría)' }));
+  const boton = h('button', { class: 'btn btn-primario', type: 'submit' }, ico('user'), 'Crear cuenta');
+  const form = h('form', { class: 'form-login', novalidate: true, 'aria-labelledby': 'tit-registro',
+    onsubmit: async ev => {
+      ev.preventDefault();
+      const u = usuario.value.trim(), c1 = form.querySelector('#clave-nueva'), c2 = form.querySelector('#clave-confirmar');
+      if (!u || !c1.value) { mensajeForm(msg, 'error', 'Complete el usuario y la contraseña para crear la cuenta.'); return; }
+      if (c1.value !== c2.value) { mensajeForm(msg, 'error', 'Las contraseñas no coinciden. Escríbalas de nuevo.'); c2.value = ''; return; }
+      boton.disabled = true; msg.hidden = true;
+      const res = await post('/gui/registrar', { usuario: u, password: c1.value, rol: rol.value });
+      boton.disabled = false;
+      if (!res.exito) { mensajeForm(msg, 'error', mensajeAmable(res)); c1.value = ''; c2.value = ''; return; }
+      mostrarLogin('Cuenta «' + u + '» creada con el rol ' + rol.value + '. Ya puede iniciar sesión.', 'ok');
+    } },
+    h('div', { class: 'logo-app', 'aria-hidden': 'true' }, ico('user')),
+    h('h1', { id: 'tit-registro', 'data-foco': true, text: 'Crear una cuenta' }),
+    h('p', { class: 'subtitulo', text: 'Correos Internos (Go)' }),
+    msg,
+    h('div', { class: 'campo' }, h('label', { for: 'usuario-nuevo', text: 'Usuario nuevo' }), h('div', { class: 'entrada' }, ico('user'), usuario)),
+    campoClave('clave-nueva', 'Contraseña'),
+    campoClave('clave-confirmar', 'Repita la contraseña'),
+    h('p', { class: 'ayuda-campo', text: 'La contraseña debe tener al menos 10 caracteres, con mayúsculas, minúsculas, un número y un símbolo, y no puede incluir su usuario ni «123456».' }),
+    h('div', { class: 'campo' }, h('label', { for: 'rol-nuevo', text: 'Rol' }), h('div', { class: 'entrada' }, rol)),
+    boton,
+    h('p', { class: 'pie-login' }, h('button', { class: 'enlace', type: 'button', onclick: () => mostrarLogin() }, 'Volver a iniciar sesión')));
+  montar(h('main', { class: 'pantalla-login', id: 'principal', tabindex: '-1' }, h('div', { class: 'tarjeta-login' }, h('div', { class: 'ilustracion' }, ilustracion()), form)), 'Crear una cuenta');
 }
 /* ---------- estructura principal ---------- */
 async function entrarAlSistema() {
+  ultimoAviso = 0; actividadUsuario(); // arranca el control de inactividad (C-02)
   if (estado.rol === 'supervisor') { irA('auditoria'); return; }
   await cargarEntrada();
   irA('bandeja');
@@ -264,7 +309,8 @@ function armazon(titulo, subtitulo, acciones, cuerpo, iconoTitulo) {
     iconoTitulo ? h('span', { class: 'icono-titulo' }, ico(iconoTitulo)) : null,
     h('div', {}, h('h2', { 'data-foco': true, text: titulo }), subtitulo ? h('small', { text: subtitulo }) : null),
     h('div', { class: 'acciones' }, acciones)) : null;
-  return h('div', { class: 'shell' }, lateral, h('main', { class: 'contenido' }, encabezado, cuerpo));
+  return h('div', { class: 'shell' }, lateral, h('main', { class: 'contenido', id: 'principal', tabindex: '-1' },
+    h('h1', { class: 'solo-lectores', text: 'Correos Internos (Go)' }), encabezado, cuerpo));
 }
 async function irA(vista) {
   estado.vista = vista;
@@ -290,7 +336,7 @@ function vistaLista(tipo) {
   const lista = h('ul', { class: 'lista', 'aria-label': titulos[tipo] });
   const pintar = () => {
     const q = estado.busqueda.trim().toLowerCase();
-    const vis = datos.filter(c => !q || [c.remitente, c.destinatario, c.asunto, c.cuerpo].join(' ').toLowerCase().includes(q));
+    const vis = datos.filter(c => !q || [c.id, c.remitente, c.destinatario, c.asunto, c.cuerpo].join(' ').toLowerCase().includes(q));
     lista.replaceChildren();
     if (!vis.length) {
       lista.append(h('li', { class: 'vacio' }, ico(iconos[tipo]), h('p', { text: q ? 'No se encontraron correos con esa búsqueda.' :
@@ -300,7 +346,7 @@ function vistaLista(tipo) {
     vis.forEach(c => lista.append(filaCorreo(c, tipo)));
   };
   const buscador = h('div', { class: 'entrada buscador' }, ico('search'),
-    h('input', { type: 'search', 'aria-label': 'Buscar correo', placeholder: 'Buscar correo...', value: estado.busqueda,
+    h('input', { type: 'search', 'aria-label': 'Buscar correo por texto o por ID', placeholder: 'Buscar texto o ID...', value: estado.busqueda,
       oninput: ev => { estado.busqueda = ev.target.value; pintar(); } }));
   const acciones = [buscador];
   if (tipo !== 'papelera') acciones.push(h('button', { class: 'btn btn-sec', type: 'button', onclick: () => irA(tipo) }, ico('refresh'), 'Actualizar'));
@@ -319,7 +365,7 @@ function filaCorreo(c, tipo) {
   const fav = esFavorito(c.id);
   const abrir = h('button', { class: 'abrir', type: 'button', onclick: () => abrirCorreo(c, tipo) },
     h('span', { class: 'asunto', text: c.asunto || '(sin asunto)' }),
-    h('span', { class: 'vista-previa', text: (c.cuerpo || '').replace(/\s+/g, ' ').slice(0, 90) }));
+    h('span', { class: 'vista-previa', text: c.id + ' · ' + (c.cuerpo || '').replace(/\s+/g, ' ').slice(0, 80) }));
   const estrella = h('button', { class: 'btn-icono estrella' + (fav ? ' activa' : ''), type: 'button', 'aria-pressed': String(fav), 'aria-label': fav ? 'Quitar de favoritos' : 'Marcar como favorito',
     onclick: ev => { alternarFavorito(c.id); const a = esFavorito(c.id); ev.currentTarget.classList.toggle('activa', a); ev.currentTarget.setAttribute('aria-pressed', String(a));
       ev.currentTarget.setAttribute('aria-label', a ? 'Quitar de favoritos' : 'Marcar como favorito'); } }, ico('star'));
@@ -328,7 +374,7 @@ function filaCorreo(c, tipo) {
     tipo === 'bandeja' ? h('span', { class: 'estado-lectura' + (sinLeer ? ' nuevo' : ''), text: sinLeer ? '[NO LEÍDO]' : '[LEÍDO]' }) : h('span'),
     h('div', { class: 'avatar', 'aria-hidden': 'true', text: iniciales(quien) }),
     h('span', { class: 'remitente', text: (tipo === 'enviados' ? 'Para: ' : '') + quien }),
-    abrir, h('span', { class: 'hora', text: hora(c.fecha_envio) }), estrella, borrar);
+    abrir, h('time', { class: 'hora', datetime: c.fecha_envio, title: fechaCompleta(c.fecha_envio), text: hora(c.fecha_envio) }), estrella, borrar);
 }
 
 /* ---------- lectura ---------- */
@@ -352,15 +398,14 @@ function vistaLeer() {
     onclick: ev => { alternarFavorito(c.id); const a = esFavorito(c.id); ev.currentTarget.classList.toggle('activa', a); ev.currentTarget.setAttribute('aria-pressed', String(a)); } }, ico('star'));
   const botones = enPap ? null : h('div', { class: 'fila-acciones' },
     h('button', { class: 'btn btn-sec', type: 'button', onclick: () => responder(c) }, ico('reply'), 'Responder'),
-    h('button', { class: 'btn btn-sec', type: 'button', onclick: () => responder(c) }, ico('replyall'), 'Responder a todos'),
     h('button', { class: 'btn btn-sec', type: 'button', onclick: () => reenviar(c) }, ico('forward'), 'Reenviar'),
     h('button', { class: 'btn btn-sec', type: 'button', onclick: () => eliminar(c, estado.origen) }, ico('trash'), 'Eliminar'));
   const cuerpo = h('div', {},
     h('div', { class: 'volver' }, h('button', { class: 'btn btn-sec', type: 'button', onclick: () => irA(volver[0]) }, ico('back'), volver[1])),
     h('div', { class: 'cuerpo' }, h('article', { class: 'tarjeta' },
       h('div', { class: 'cabecera-correo' }, h('div', { class: 'avatar', 'aria-hidden': 'true', text: iniciales(otro) }),
-        h('div', { class: 'meta' }, h('b', { text: c.remitente }), h('small', { text: mio ? 'para ' + c.destinatario : 'para mí' })),
-        h('small', { text: hora(c.fecha_envio, true) }), estrella),
+        h('div', { class: 'meta' }, h('b', { text: c.remitente }), h('small', { text: (mio ? 'para ' + c.destinatario : 'para mí') + ' · ID ' + c.id })),
+        h('small', {}, h('time', { datetime: c.fecha_envio, text: fechaCompleta(c.fecha_envio) })), estrella),
       h('h2', { class: 'asunto-grande', 'data-foco': true, text: c.asunto || '(sin asunto)' }),
       h('p', { class: 'texto-correo', text: c.cuerpo }), botones)));
   montar(armazon(null, null, null, cuerpo), c.asunto);
@@ -377,7 +422,7 @@ function reenviar(c) {
   irA('redactar');
 }
 async function eliminar(c, origen) {
-  const ok = await confirmar('¿Eliminar este correo?', 'Se moverá a la papelera de esta sesión y dejará de aparecer en sus bandejas.', 'Eliminar');
+  const ok = await confirmar('¿Eliminar este correo?', 'El sistema marca el correo como eliminado (eliminación lógica) y deja de mostrarse en las bandejas, también para la otra persona. Aquí lo verá en la papelera de esta sesión.', 'Eliminar');
   if (!ok) return;
   const res = await api('eliminar', { id_correo: c.id });
   if (!res) return;
@@ -416,7 +461,7 @@ function vistaRedactar() {
     onsubmit: async ev => {
       ev.preventDefault();
       const pendiente = zonaPara.querySelector('input'); if (pendiente && pendiente.value.trim()) b.para = pendiente.value.trim();
-      if (!b.para || !b.asunto.trim()) { mensajeForm(msg, 'error', 'Escriba un usuario válido en el campo Para y un asunto para enviar el correo.'); return; }
+      if (!b.para || !b.asunto.trim() || !b.cuerpo.trim()) { mensajeForm(msg, 'error', 'Escriba un usuario válido en el campo Para, un asunto y el mensaje para enviar el correo.'); return; }
       enviarBtn.disabled = true; msg.hidden = true;
       const res = await api('enviar', { correo: { destinatario: b.para, asunto: b.asunto.trim(), cuerpo: b.cuerpo } });
       enviarBtn.disabled = false;
@@ -443,13 +488,41 @@ function vistaRedactar() {
 function vistaAuditoria() {
   const salida = h('div', { class: 'cargando', role: 'status', text: 'Consultando el panel de auditoría...' });
   const panel = h('div', { class: 'tarjeta panel-info' }, h('h3', { text: 'Panel de auditoría' }), salida);
-  montar(armazon('Auditoría', 'Módulo exclusivo para Supervisor Técnico', [], h('div', { class: 'cuerpo' }, panel), 'clipboard'), 'Auditoría');
+  const actualizar = h('button', { class: 'btn btn-sec', type: 'button', onclick: () => irA('auditoria') }, ico('refresh'), 'Actualizar');
+  montar(armazon('Auditoría', 'Módulo exclusivo para Supervisor Técnico', [actualizar], h('div', { class: 'cuerpo' }, panel), 'clipboard'), 'Auditoría');
   api('ver_auditoria').then(res => {
     if (!res) return;
-    salida.className = res.exito ? 'mensaje-form ok' : 'mensaje-form error';
-    salida.textContent = res.exito ? etiquetar('info', res.mensaje) : etiquetar('error', mensajeAmable(res));
+    if (!res.exito) {
+      salida.className = 'mensaje-form error';
+      salida.textContent = etiquetar('error', mensajeAmable(res));
+      return;
+    }
+    const registros = res.registros || [];
+    salida.replaceWith(h('div', {},
+      h('p', { class: 'mensaje-form info', text: etiquetar('info', res.mensaje) }),
+      registros.length
+        ? h('ol', { class: 'registros', 'aria-label': 'Eventos de auditoría, en orden cronológico' }, registros.map(l => h('li', { text: l })))
+        : h('p', { class: 'ayuda-campo', text: 'Aún no hay eventos registrados.' })));
   });
 }
+
+/* ---------- inactividad (C-02): se mide con acciones reales del usuario ---------- */
+const INACTIVIDAD_MS = 10 * 60 * 1000;
+let temporizadorInactividad = null, ultimoAviso = 0;
+function actividadUsuario() {
+  if (!estado.usuario) return;
+  clearTimeout(temporizadorInactividad);
+  temporizadorInactividad = setTimeout(cerrarPorInactividad, INACTIVIDAD_MS);
+  const ahora = Date.now();
+  if (ahora - ultimoAviso > 30000) { ultimoAviso = ahora; post('/gui/actividad'); } // el servidor también cuenta solo acciones reales
+}
+async function cerrarPorInactividad() {
+  if (!estado.usuario) return;
+  await post('/gui/salir');
+  reiniciarSesionLocal();
+  mostrarLogin('Su sesión se cerró por inactividad. Inicie sesión nuevamente.', 'info');
+}
+['keydown', 'pointerdown', 'scroll', 'touchstart'].forEach(ev => document.addEventListener(ev, actividadUsuario, { passive: true, capture: true }));
 
 /* ---------- arranque ---------- */
 (async function iniciar() {

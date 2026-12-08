@@ -1,69 +1,88 @@
-# Interfaz gráfica – Correos Internos (Go)
+# Interfaz gráfica web – Correos Internos (Go)
 
-Programa **adicional** (`cmd/gui`) que no modifica ningún archivo existente.
-Reutiliza el paquete `internal/red/cliente`, así que el token de sesión, el cierre
-por 10 minutos de inactividad (C-02) y los roles/permisos del servidor funcionan igual
-que en el cliente de consola (`cmd/client`, que sigue disponible).
+Tercer programa del sistema (`cmd/gui`), junto a `cmd/server` y `cmd/client` (la consola sigue
+disponible). Sirve la interfaz HTML/CSS/JS **embebida en el ejecutable** y la conecta con el servidor
+de correo con el mismo paquete `internal/red/cliente`: el token, el cierre a los 10 minutos de
+inactividad (C-02) y los permisos por rol funcionan igual que en la consola.
 
-## Cómo ejecutarla
-
-Abra tres terminales (como siempre):
+## Ejecutar (compilando con `go build`)
 
 ```
-# 1) Autenticación (carpeta auth-service)
-uvicorn app.main:app --port 8000
+# Windows: compila y arranca FastAPI + servidor + interfaz
+iniciar-todo.bat            (carpeta app-go)
 
-# 2) Servidor de correo (carpeta app-go)
-go run ./cmd/server
-
-# 3) Interfaz gráfica (carpeta app-go)  <- en lugar de cmd/client
-go run ./cmd/gui
+# o a mano, en tres terminales:
+cd auth-service  &&  python -m uvicorn app.main:app --port 8000
+cd app-go        &&  construir.bat    (genera bin\servidor.exe, bin\cliente.exe, bin\interfaz.exe)
+cd app-go        &&  bin\servidor.exe
+cd app-go        &&  bin\interfaz.exe
 ```
 
-Se abre el navegador en http://127.0.0.1:9090. Opciones:
+En Linux/macOS: `./construir.sh` y luego `bin/servidor`, `bin/interfaz`.
+También funciona `go run ./cmd/gui` (equivale a compilar y ejecutar).
+FastAPI es Python y no se compila: debe estar encendido para iniciar sesión.
 
-| Opción | Por defecto | Uso |
+## Abrirla como enlace web (desde otros equipos)
+
+Por defecto solo se abre en el mismo equipo (`http://localhost:9090`). Para abrirla desde otros
+equipos de la red, defina `GUI_DIRECCION=0.0.0.0:9090` (variable de entorno o archivo `.env`,
+ver `.env.example`). Al arrancar, la terminal muestra los enlaces, por ejemplo
+`http://192.168.1.20:9090`. Cada navegador tiene su **propia sesión**; varias personas pueden
+usarla a la vez. Recuerde permitir el puerto 9090 en el firewall del equipo.
+
+Sin HTTPS la contraseña viaja sin cifrar por la red. Para cifrarla, genere un certificado y
+configure `GUI_TLS_CERT` y `GUI_TLS_KEY`; por ejemplo (PowerShell):
+`go run "$(go env GOROOT)\src\crypto\tls\generate_cert.go" --host 192.168.1.20`.
+Publicarla en Internet (un enlace público) requiere además un servidor accesible desde fuera o
+un túnel, siempre con HTTPS; esta carpeta no lo configura.
+
+## Configuración (sin direcciones en el código)
+
+| Variable | Por defecto | Uso |
 |---|---|---|
-| `-servidor` | http://127.0.0.1:8080 | URL del servidor de correo |
-| `-dir` | 127.0.0.1:9090 | Dirección local de la interfaz (solo localhost) |
-| `-sin-navegador` | false | No abrir el navegador automáticamente |
+| `SERVIDOR_URL` | http://127.0.0.1:8080 | Dónde está el servidor de correo (use su IP si está en otro equipo) |
+| `FASTAPI_URL` | http://127.0.0.1:8000 | FastAPI (aquí solo se usa para avisar si está apagado) |
+| `GUI_DIRECCION` | 127.0.0.1:9090 | Dirección donde se sirve la interfaz |
+| `GUI_TLS_CERT` / `GUI_TLS_KEY` | (vacío) | Activan HTTPS |
 
-Para generar un ejecutable: `go build -o correos-gui.exe ./cmd/gui` (la interfaz va embebida).
+Los parámetros `-servidor`, `-auth`, `-dir` y `-sin-navegador` tienen prioridad sobre las variables.
 
 ## Cuentas de usuario
 
-La interfaz **no crea cuentas**. Según el alcance de las Fases 2 y 3 de POO, la gestión de
-cuentas y credenciales es exclusiva del servicio de autenticación FastAPI y está a cargo del
-área de sistemas (por ejemplo, con la opción de registro del cliente de consola o con
-`POST /register`). Aplican las mismas reglas de contraseña (C-01).
+Igual que la opción **[2] Registrar nuevo usuario** del cliente de consola, la pantalla de inicio tiene
+**Crear una cuenta** (usuario, contraseña repetida y rol). La interfaz solo reenvía la solicitud a
+`POST /register` de FastAPI (`FASTAPI_URL`), que aplica la política C-01 y guarda el hash bcrypt; la
+interfaz no guarda la contraseña ni inicia sesión sola: tras crear la cuenta hay que iniciar sesión.
+Nota: igual que en la consola, el rol se elige libremente al registrarse (incluido `supervisor`).
 
-## Cómo se relaciona con los requisitos
+## Requisitos que cumple
 
-- Pantallas: inicio de sesión, bandeja de entrada, enviados, redactar, lectura, papelera y
-  auditoría (solo supervisor). Usan las acciones existentes: `login`, `entrada`, `salida`,
-  `leer`, `enviar`, `eliminar` y `ver_auditoria`.
-- RF-SW-02: los correos se distinguen con etiqueta de texto **[NO LEÍDO] / [LEÍDO]**, no solo
-  con color; leer un correo lo marca como leído en el servidor.
-- RNF-08 / criterios de accesibilidad (Tabla 5 de la Fase 3 POO): mensajes con prefijos
-  **[OK] / [ERROR] / [INFO]**, textos que indican qué pasó y qué hacer, sin códigos técnicos
-  ([C-04], 401, etc.), navegación completa con teclado y todo el contenido como texto real.
-- C-02: si el servidor responde 401 (token vencido, inactividad o sesión abierta en otro
-  equipo) la interfaz cierra la sesión local y vuelve al inicio de sesión.
-- C-04: el supervisor solo ve Auditoría (el servidor le niega los buzones personales).
-- Contraseñas: no se guardan en la aplicación; los campos desactivan el autocompletado del
-  navegador para equipos compartidos.
+- RF-SW-02: enviar, bandeja de entrada, enviados, leer (marca como leído) y eliminar.
+- Etiquetas de texto **[NO LEÍDO] / [LEÍDO]** y avisos **[OK] / [ERROR] / [INFO]** (no depende del color),
+  mensajes que dicen qué pasó y qué hacer, sin códigos técnicos, navegación con teclado.
+- C-02: si el servidor responde 401 (vencida, inactividad o sesión abierta en otro equipo) se vuelve al login.
+  Además la pantalla cierra la sesión sola a los 10 minutos **sin acciones del usuario** (teclado, clic o
+  desplazamiento), para no dejar correos a la vista en un equipo compartido.
+- C-04: el supervisor solo ve Auditoría, que lista la bitácora de eventos (C-09) y se puede actualizar.
+- Cada correo muestra su **ID** (MSG-001), que también sirve en el buscador (equivale a «leer por ID» de la consola),
+  y su fecha completa (año incluido).
+- Enviar exige destinatario, asunto **y mensaje** (CP-09).
+- Si FastAPI se cae, la interfaz avisa que el servicio de autenticación no está disponible sin cerrar la sesión.
+- Contraseñas: no se guardan; los campos desactivan el autocompletado para equipos compartidos.
 
 ## Lo que vive solo en la interfaz (el servidor no lo ofrece)
 
-- **Papelera**: muestra los correos eliminados durante la sesión actual (el servidor hace
-  eliminación lógica, pero no tiene acción para listarlos ni restaurarlos).
-- **Favoritos (estrella)** y **buscador**: viven en el navegador y se borran al cerrar sesión.
-- **Responder a todos**: el sistema admite un solo destinatario, así que se comporta como Responder.
-- No hay actualización automática: el botón **Actualizar** consulta al servidor, para no
-  reiniciar el contador de inactividad de 10 minutos.
+- **Papelera**: muestra los correos eliminados durante la sesión actual (el servidor hace eliminación
+  lógica, pero no tiene acción para listarlos ni restaurarlos).
+- **Favoritos** y **buscador**: viven en el navegador y se borran al cerrar sesión.
+- Sin actualización automática: el botón **Actualizar** consulta al servidor. El contador de inactividad solo
+  se reinicia con acciones reales del usuario (la pantalla avisa al servidor con `/gui/actividad`, que no
+  revive una sesión ya vencida).
+- Eliminar es lógico y global: el correo también deja de verse para la otra persona (así lo define el servidor).
 
 ## Seguridad
 
-- Escucha solo en localhost y valida `Host`/`Origin` y `Content-Type`.
-- El token nunca llega al navegador: queda en memoria del proceso Go.
+- Cookie de sesión `HttpOnly` + `SameSite=Strict` (y `Secure` con HTTPS); el token de FastAPI nunca llega al navegador.
+- Valida `Origin`/`Content-Type` en cada POST, lista blanca de acciones, cabeceras CSP y `X-Frame-Options`.
 - El contenido de los correos se muestra siempre como texto (sin ejecutar HTML).
+- Máximo 1000 sesiones simultáneas; las inactivas más de 30 minutos se descartan.
