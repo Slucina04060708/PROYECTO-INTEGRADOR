@@ -91,13 +91,13 @@ El servidor backend está estructurado modularmente dentro de `app-go/internal/`
 ### Cómo Ejecutar el Servidor
 1. Levantar el servicio de autenticación FastAPI (`auth-service`) en el puerto `8000`.
 
-   ```bash
+```bash
    cd auth-service
    pip install -r requirements.txt
    python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-3. En otra terminal, ubicarse en `app-go` y ejecutar el servidor de correos:
+2. En otra terminal, ubicarse en `app-go` y ejecutar el servidor de correos:
 
 ```bash
 cd app-go
