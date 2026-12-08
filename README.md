@@ -26,8 +26,7 @@ Este proyecto consiste en el diseño e implementación de una aplicación client
 
 ## Entregables por Fase
 * **Fase 3 POO:** https://drive.google.com/file/d/1-c-NxG_Ft8bFMtjgA_O3_mFTx7bPAO8c/view?usp=sharing
-* **Fase 4 POO:** https://drive.google.com/file/d/1OpPp9M4hW6BGULd91C4sNF62yq7xjRaS/view?usp=drivesdk 
-
+* **Fase 4 POO:** https://drive.google.com/file/d/1LNoPnYBZIP3vGAYGH2SJouyv8TsD4Gdz/view?usp=drivesdk
 ## Estructura de Carpetas del Proyecto
 
 ```text
