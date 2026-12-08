@@ -1,9 +1,9 @@
 # PROYECTO-INTEGRADOR
 
-## Integrantes del Equipo
-* Camila Isabel Paucar Guaranda
-* Santiago Alejandro Lucina Mena
-* Pamela Stefania Toapanta Pila
+## Integrantes del Equipo / Autores
+* **Camila Isabel Paucar Guaranda:** Análisis del problema, diseño de casos de uso y flujos de mensajería, desarrollo del microservicio de autenticación en FastAPI (`auth-service`), implementación de persistencia cifrada (`RepositorioArchivo` con AES-256-GCM), control de concurrencia y pruebas unitarias.
+* **Santiago Alejandro Lucina Mena:** Levantamiento de requisitos funcionales y no funcionales, parametrización de variables de entorno (`CLIENT_SERVER_URL`, `AUTH_URL`), pruebas de despliegue distribuido cliente-servidor en red LAN, elaboración de diagramas técnicos y revisión documental APA.
+* **Pamela Stefania Toapanta Pila:** Elaboración del cronograma y diagrama de Gantt, configuración inicial del repositorio en GitHub, desarrollo e integración de los clientes de consola (`cmd/client`) e interfaz gráfica web (`cmd/gui`), y validación operativa multi-equipo.
 
 ## Descripción del Proyecto
 Este proyecto consiste en el diseño e implementación de una aplicación cliente-servidor desarrollada modularmente en Go para la gestión de correos electrónicos internos entre dos sedes de una organización. El sistema opera sobre una infraestructura de red interconectada mediante OSPF, integrando un servicio de autenticación y validación de tokens de sesión mediante FastAPI.
@@ -143,3 +143,15 @@ Copia `.env.example` a `.env` en la raíz del proyecto antes de ejecutar:
 cd app-go
 go test -v ./...
 ```
+## Licencia
+Este proyecto se distribuye bajo la **Licencia MIT**. Consulta el archivo [LICENSE](LICENSE) en la raíz del repositorio para conocer los términos completos de uso, modificación y distribución.
+
+## Créditos
+* **Librerías y herramientas utilizadas:**
+  * **Lenguaje Go (Biblioteca estándar):** `net/http`, `encoding/json`, `crypto/aes`, `crypto/cipher`, `crypto/rand`, `sync`, `os`, `bufio` y `testing`.
+  * **Python / FastAPI (`auth-service`):** `fastapi`, `uvicorn`, `pydantic`, `passlib` / `bcrypt` y `PyJWT` para la autenticación y validación de tokens de sesión.
+  * **Interfaz gráfica web (`cmd/gui`):** HTML5, CSS3 y JavaScript estándar embebidos en el cliente local.
+* **Uso de Inteligencia Artificial:** Se utilizó **Google Gemini** como herramienta de asistencia técnica y documental para:
+  1. Revisión y depuración de concurrencia (`sync.Mutex`, `defer recover()`), persistencia cifrada AES-256-GCM y lectura de variables de entorno en Go.
+  2. Validación de pruebas de conectividad cliente-servidor en red LAN y resolución de conflictos de sincronización en Git.
+  3. Estructuración de tablas, verificación de formato APA 7.ª edición y redacción técnica del informe.
