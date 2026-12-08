@@ -19,14 +19,14 @@ Este proyecto consiste en el diseño e implementación de una aplicación client
 
 | Por Hacer (To Do) | En Proceso (In Progress) | Completado (Done) |
 | :--- | :--- | :--- |
-| Sin tareas pendientes (Proyecto Fase 4 finalizado) | - Revisión final de formato APA y exportación de `Fase4_POO_Grupo7.pdf` (Pamela Toapanta) | - Selección del sistema de correos internos y análisis del problema (Camila Paucar)<br>- Diseño de casos de uso, flujos de mensajería y modelo de datos con FastAPI (Camila Paucar)<br>- Redacción de requisitos funcionales y no funcionales (Santiago Lucina)<br>- Elaboración del cronograma, diagrama de Gantt y configuración inicial del repositorio (Pamela Toapanta)<br>- Definición de actores, roles, consideraciones éticas y diagrama de clases UML actualizado (Equipo)<br>- Implementación de persistencia cifrada (AES-256-GCM), concurrencia y pruebas unitarias en Go (Camila Paucar)<br>- Despliegue y ejecución cliente-servidor en dos equipos físicos en red LAN (Santiago Lucina y Pamela Toapanta)<br>- Desarrollo e integración de clientes CLI (`cmd/client`) e interfaz gráfica web (`cmd/gui`) (Pamela Toapanta) |
+| Sin tareas pendientes (Proyecto Fase 4 finalizado) | - Sin trabajos en proceso | - Selección del sistema de correos internos y análisis del problema (Camila Paucar)<br>- Diseño de casos de uso, flujos de mensajería y modelo de datos con FastAPI (Camila Paucar)<br>- Redacción de requisitos funcionales y no funcionales (Santiago Lucina)<br>- Elaboración del cronograma, diagrama de Gantt y configuración inicial del repositorio (Pamela Toapanta)<br>- Definición de actores, roles, consideraciones éticas y diagrama de clases UML actualizado (Equipo)<br>- Implementación de persistencia cifrada (AES-256-GCM), concurrencia y pruebas unitarias en Go (Camila Paucar)<br>- Despliegue y ejecución cliente-servidor en dos equipos físicos en red LAN (Santiago Lucina y Pamela Toapanta)<br>- Desarrollo e integración de clientes CLI (`cmd/client`) e interfaz gráfica web (`cmd/gui`) (Pamela Toapanta) |
 
 ## Video Explicativo
 * https://drive.google.com/file/d/1fxkeK9a3nD_wC4BHaLp9tCqehMOz-OfU/view?usp=sharing
 
 ## Entregables por Fase
 * **Fase 3 POO:** https://drive.google.com/file/d/1-c-NxG_Ft8bFMtjgA_O3_mFTx7bPAO8c/view?usp=sharing
-* **Fase 4 POO:**
+* **Fase 4 POO:** https://drive.google.com/file/d/1OpPp9M4hW6BGULd91C4sNF62yq7xjRaS/view?usp=drivesdk 
 
 ## Estructura de Carpetas del Proyecto
 
@@ -98,6 +98,13 @@ go run ./cmd/server
 ```
 
 ### Cómo Ejecutar el Cliente
+
+Istalación de dependencias del microservicio de autenticación:
+
+```bash
+cd auth-service
+pip install -r requirements.txt
+```
 Con `auth-service` y `cmd/server` activos, ejecuta en `app-go`:
 
 ```bash
