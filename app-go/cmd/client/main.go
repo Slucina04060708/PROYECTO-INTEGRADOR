@@ -9,10 +9,44 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/config"
 	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/dominio"
 	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/red/cliente"
 )
+
+func cargarEnvLocal() {
+	rutas := []string{".env", "../.env"}
+	for _, ruta := range rutas {
+		contenido, err := os.ReadFile(ruta)
+		if err != nil {
+			continue
+		}
+	
+		texto := strings.TrimPrefix(string(contenido), "\xef\xbb\xbf")
+		for _, linea := range strings.Split(texto, "\n") {
+			linea = strings.TrimSpace(linea)
+			if linea == "" || strings.HasPrefix(linea, "#") {
+				continue
+			}
+			partes := strings.SplitN(linea, "=", 2)
+			if len(partes) == 2 {
+				clave := strings.TrimSpace(partes[0])
+				valor := strings.Trim(strings.TrimSpace(partes[1]), `"'`)
+				if os.Getenv(clave) == "" {
+					os.Setenv(clave, valor)
+				}
+			}
+		}
+		break
+	}
+}
+
+func obtenerEnv(clave, defecto string) string {
+	valor := strings.TrimSpace(os.Getenv(clave))
+	if valor == "" {
+		return defecto
+	}
+	return strings.TrimRight(valor, "/")
+}
 
 func leerLinea(scanner *bufio.Scanner, prompt string) string {
 	fmt.Print(prompt)
@@ -20,13 +54,13 @@ func leerLinea(scanner *bufio.Scanner, prompt string) string {
 	return strings.TrimSpace(scanner.Text())
 }
 
-func registrarEnFastAPI(urlFastAPI, usuario, password, rol string) {
+func registrarEnFastAPI(authURL, usuario, password, rol string) {
 	body, _ := json.Marshal(map[string]string{
 		"usuario":  usuario,
 		"password": password,
 		"rol":      rol,
 	})
-	resp, err := http.Post(urlFastAPI+"/register", "application/json", bytes.NewBuffer(body))
+	resp, err := http.Post(authURL+"/register", "application/json", bytes.NewBuffer(body))
 	if err != nil {
 		fmt.Println("[ERROR 503] No se pudo conectar con el servicio de autenticación.")
 		return
@@ -44,8 +78,12 @@ func registrarEnFastAPI(urlFastAPI, usuario, password, rol string) {
 }
 
 func main() {
-	cfg := config.Cargar()
-	cli := cliente.NuevoClienteCorreo(cfg.ServidorURL)
+	cargarEnvLocal()
+
+	serverURL := obtenerEnv("CLIENT_SERVER_URL", "http://127.0.0.1:8080")
+	authURL := obtenerEnv("AUTH_URL", "http://127.0.0.1:8000")
+
+	cli := cliente.NuevoClienteCorreo(serverURL)
 	scanner := bufio.NewScanner(os.Stdin)
 
 	for {
@@ -53,6 +91,7 @@ func main() {
 			fmt.Println("\n==========================================")
 			fmt.Println(" SISTEMA DE CORREOS INTERNOS | ACCESO")
 			fmt.Println("==========================================")
+			fmt.Printf("Servidor: %s\n", serverURL)
 			fmt.Println("[1] Iniciar sesión")
 			fmt.Println("[2] Registrar nuevo usuario")
 			fmt.Println("[0] Salir")
@@ -68,7 +107,7 @@ func main() {
 				usr := leerLinea(scanner, "Nuevo usuario: ")
 				pwd := leerLinea(scanner, "Contraseña: ")
 				rol := leerLinea(scanner, "Rol (operativo / administrativo / supervisor): ")
-				registrarEnFastAPI(cfg.FastAPIURL, usr, pwd, rol)
+				registrarEnFastAPI(authURL, usr, pwd, rol)
 				continue
 			}
 
@@ -146,9 +185,6 @@ func main() {
 		case "6":
 			res := cli.EnviarSolicitud(dominio.SolicitudCorreo{Accion: "ver_auditoria"})
 			fmt.Printf("[%d] %s\n", res.Codigo, res.Mensaje)
-			for _, linea := range res.Registros {
-				fmt.Println("  " + linea)
-			}
 		case "0":
 			cli.TokenSesion = ""
 			fmt.Println("[OK] Sesión cerrada.")
