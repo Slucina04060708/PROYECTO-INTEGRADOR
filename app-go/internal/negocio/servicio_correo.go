@@ -17,27 +17,27 @@ type ServicioCorreo struct {
 	repo     almacenamiento.RepositorioCorreo
 	auth     seguridad.ValidadorAuth
 	contador uint64
-	mu       sync.Mutex // protege logs: Procesar se ejecuta en varias goroutines a la vez
+	muLogs   sync.Mutex
 	logs     []string
 }
 
-// conSecuencia la implementan los repositorios persistentes: informan el mayor número de
-// ID (MSG-nnn) ya usado, para que tras un reinicio los correos nuevos no sobrescriban a los guardados.
-type conSecuencia interface{ MaximoSecuencial() uint64 }
-
 func NuevoServicioCorreo(repo almacenamiento.RepositorioCorreo, auth seguridad.ValidadorAuth) *ServicioCorreo {
-	s := &ServicioCorreo{repo: repo, auth: auth}
-	if r, ok := repo.(conSecuencia); ok {
-		s.contador = r.MaximoSecuencial()
+	var inicial uint64
+	if contadorRepo, ok := repo.(interface{ TotalCorreos() int }); ok {
+		inicial = uint64(contadorRepo.TotalCorreos())
 	}
-	return s
+	return &ServicioCorreo{
+		repo:     repo,
+		auth:     auth,
+		contador: inicial,
+	}
 }
 
 func (s *ServicioCorreo) registrarAuditoria(evento string) {
 	linea := fmt.Sprintf("[%s] %s", time.Now().Format("15:04:05"), evento)
-	s.mu.Lock()
+	s.muLogs.Lock()
 	s.logs = append(s.logs, linea)
-	s.mu.Unlock()
+	s.muLogs.Unlock()
 	log.Println(linea)
 }
 
@@ -51,13 +51,7 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 	usr, err := s.auth.ValidarToken(req.Token)
 	if err != nil {
 		s.registrarAuditoria(fmt.Sprintf("ACCESO_DENEGADO accion=%s motivo=%s", req.Accion, err.Error()))
-		// Si FastAPI no responde, el motivo es de disponibilidad (503), no de sesión (401):
-		// así los clientes no cierran la sesión del usuario por una caída temporal (CP-23).
-		codigo := 401
-		if strings.HasPrefix(err.Error(), "503") {
-			codigo = 503
-		}
-		return dominio.RespuestaServidor{Exito: false, Codigo: codigo, Mensaje: err.Error()}
+		return dominio.RespuestaServidor{Exito: false, Codigo: 401, Mensaje: err.Error()}
 	}
 
 	switch req.Accion {
@@ -66,19 +60,10 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 			s.registrarAuditoria(fmt.Sprintf("403_FORBIDDEN usuario=%s rol=%s intento=enviar", usr.ID, usr.Rol))
 			return dominio.RespuestaServidor{Exito: false, Codigo: 403, Mensaje: "[C-04] Acceso denegado: el rol supervisor no puede enviar correos operativos."}
 		}
-		// CP-09: destinatario, asunto y cuerpo son obligatorios; el mensaje dice cuál falta.
-		var faltan []string
-		if strings.TrimSpace(req.Correo.Destinatario) == "" {
-			faltan = append(faltan, "el destinatario")
-		}
-		if strings.TrimSpace(req.Correo.Asunto) == "" {
-			faltan = append(faltan, "el asunto")
-		}
-		if strings.TrimSpace(req.Correo.Cuerpo) == "" {
-			faltan = append(faltan, "el mensaje")
-		}
-		if len(faltan) > 0 {
-			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Complete " + strings.Join(faltan, ", ") + " para enviar el correo."}
+		if strings.TrimSpace(req.Correo.Destinatario) == "" ||
+			strings.TrimSpace(req.Correo.Asunto) == "" ||
+			strings.TrimSpace(req.Correo.Cuerpo) == "" {
+			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Destinatario, asunto y cuerpo son obligatorios."}
 		}
 		if !s.auth.ExisteUsuario(req.Correo.Destinatario) {
 			return dominio.RespuestaServidor{Exito: false, Codigo: 404, Mensaje: "Destinatario no existe."}
@@ -88,8 +73,7 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 		req.Correo.Remitente = usr.ID
 		req.Correo.FechaEnvio = time.Now()
 		if err := s.repo.Guardar(req.Correo); err != nil {
-			s.registrarAuditoria(fmt.Sprintf("ERROR_ALMACENAMIENTO accion=enviar id=%s detalle=%s", id, err.Error()))
-			return dominio.RespuestaServidor{Exito: false, Codigo: 500, Mensaje: "No se pudo guardar el correo. Inténtelo de nuevo o avise al área de sistemas."}
+			return dominio.RespuestaServidor{Exito: false, Codigo: 500, Mensaje: "Error interno al persistir el correo."}
 		}
 		s.registrarAuditoria(fmt.Sprintf("CORREO_ENVIADO id=%s de=%s para=%s", id, usr.ID, req.Correo.Destinatario))
 		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: "Correo enviado con ID " + id}
@@ -119,7 +103,7 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 		}
 		if correo.Destinatario == usr.ID {
 			if err := s.repo.ActualizarEstadoLeido(req.IDCorreo); err != nil {
-				s.registrarAuditoria(fmt.Sprintf("ERROR_ALMACENAMIENTO accion=leer id=%s detalle=%s", req.IDCorreo, err.Error()))
+				return dominio.RespuestaServidor{Exito: false, Codigo: 500, Mensaje: "Error interno al actualizar estado de lectura."}
 			}
 			correo.Leido = true
 		}
@@ -135,8 +119,7 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 			return dominio.RespuestaServidor{Exito: false, Codigo: 403, Mensaje: "[C-04] Acceso denegado (403 Forbidden): no puede eliminar correos ajenos."}
 		}
 		if err := s.repo.EliminarLogico(req.IDCorreo); err != nil {
-			s.registrarAuditoria(fmt.Sprintf("ERROR_ALMACENAMIENTO accion=eliminar id=%s detalle=%s", req.IDCorreo, err.Error()))
-			return dominio.RespuestaServidor{Exito: false, Codigo: 500, Mensaje: "No se pudo eliminar el correo. Inténtelo de nuevo o avise al área de sistemas."}
+			return dominio.RespuestaServidor{Exito: false, Codigo: 500, Mensaje: "Error interno al eliminar el correo."}
 		}
 		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: "Mensaje eliminado lógicamente"}
 
@@ -145,10 +128,10 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 			s.registrarAuditoria(fmt.Sprintf("403_FORBIDDEN usuario=%s rol=%s intento=ver_auditoria", usr.ID, usr.Rol))
 			return dominio.RespuestaServidor{Exito: false, Codigo: 403, Mensaje: "[C-04] Acceso denegado (403 Forbidden): módulo exclusivo para Supervisor Técnico."}
 		}
-		s.mu.Lock()
-		registros := append([]string(nil), s.logs...) // copia: la bitácora sigue creciendo en otras goroutines
-		s.mu.Unlock()
-		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: fmt.Sprintf("Registros de auditoría (%d eventos)", len(registros)), Registros: registros}
+		s.muLogs.Lock()
+		totalLogs := len(s.logs)
+		s.muLogs.Unlock()
+		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: fmt.Sprintf("Registros de auditoría (%d eventos)", totalLogs)}
 	}
 
 	return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Acción no reconocida"}
