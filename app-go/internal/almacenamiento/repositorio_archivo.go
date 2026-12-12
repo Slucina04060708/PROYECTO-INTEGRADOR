@@ -1,11 +1,17 @@
 package almacenamiento
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/dominio"
@@ -14,16 +20,31 @@ import (
 type RepositorioArchivo struct {
 	mu          sync.RWMutex
 	rutaArchivo string
+	claveAES    []byte
 	correos     map[string]dominio.Correo
 }
 
-func NuevoRepositorioArchivo(rutaArchivo string) (*RepositorioArchivo, error) {
+func derivarClaveAES(claveTexto string) []byte {
+	if strings.TrimSpace(claveTexto) == "" {
+		claveTexto = "CLAVE_POR_DEFECTO_32_BYTES_2026!"
+	}
+	hash := sha256.Sum256([]byte(claveTexto))
+	return hash[:]
+}
+
+func NuevoRepositorioArchivo(rutaArchivo string, claveOpcional ...string) (*RepositorioArchivo, error) {
 	if err := os.MkdirAll(filepath.Dir(rutaArchivo), 0755); err != nil {
 		return nil, err
 	}
 
+	clave := os.Getenv("DATA_ENCRYPTION_KEY")
+	if len(claveOpcional) > 0 && strings.TrimSpace(claveOpcional[0]) != "" {
+		clave = claveOpcional[0]
+	}
+
 	repo := &RepositorioArchivo{
 		rutaArchivo: rutaArchivo,
+		claveAES:    derivarClaveAES(clave),
 		correos:     make(map[string]dominio.Correo),
 	}
 
@@ -34,27 +55,74 @@ func NuevoRepositorioArchivo(rutaArchivo string) (*RepositorioArchivo, error) {
 	return repo, nil
 }
 
+func (r *RepositorioArchivo) cifrarDatos(plano []byte) ([]byte, error) {
+	bloque, err := aes.NewCipher(r.claveAES)
+	if err != nil {
+		return nil, err
+	}
+	gcm, err := cipher.NewGCM(bloque)
+	if err != nil {
+		return nil, err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return nil, err
+	}
+	return gcm.Seal(nonce, nonce, plano, nil), nil
+}
+
+func (r *RepositorioArchivo) descifrarDatos(cifrado []byte) ([]byte, error) {
+	bloque, err := aes.NewCipher(r.claveAES)
+	if err != nil {
+		return nil, err
+	}
+	gcm, err := cipher.NewGCM(bloque)
+	if err != nil {
+		return nil, err
+	}
+	if len(cifrado) < gcm.NonceSize() {
+		return nil, errors.New("archivo cifrado corrupto o incompleto")
+	}
+	nonce, textoCifrado := cifrado[:gcm.NonceSize()], cifrado[gcm.NonceSize():]
+	return gcm.Open(nil, nonce, textoCifrado, nil)
+}
+
 func (r *RepositorioArchivo) cargarDesdeDisco() error {
-	datos, err := os.ReadFile(r.rutaArchivo)
+	datosCifrados, err := os.ReadFile(r.rutaArchivo)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return r.guardarEnDisco()
 		}
 		return err
 	}
-	if len(datos) == 0 {
+	if len(datosCifrados) == 0 {
 		return nil
 	}
-	return json.Unmarshal(datos, &r.correos)
+	// Compatibilidad si existía un JSON plano previo antes de activar cifrado
+	if datosCifrados[0] == '{' {
+		if err := json.Unmarshal(datosCifrados, &r.correos); err != nil {
+			return err
+		}
+		return r.guardarEnDisco()
+	}
+	plano, err := r.descifrarDatos(datosCifrados)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(plano, &r.correos)
 }
 
 func (r *RepositorioArchivo) guardarEnDisco() error {
-	datos, err := json.MarshalIndent(r.correos, "", "  ")
+	plano, err := json.MarshalIndent(r.correos, "", "  ")
+	if err != nil {
+		return err
+	}
+	cifrado, err := r.cifrarDatos(plano)
 	if err != nil {
 		return err
 	}
 	tmp := r.rutaArchivo + ".tmp"
-	if err := os.WriteFile(tmp, datos, 0644); err != nil {
+	if err := os.WriteFile(tmp, cifrado, 0600); err != nil {
 		return err
 	}
 	return os.Rename(tmp, r.rutaArchivo)

@@ -8,38 +8,60 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
-// Configuracion agrupa los valores que usan el servidor, el cliente de consola y la interfaz gráfica.
+// Configuracion agrupa los parámetros externos para el servidor, el cliente de consola y la interfaz web.
 type Configuracion struct {
-	ServidorDireccion string // dirección donde escucha el servidor de correo (ej. ":8080")
-	ServidorURL       string // URL con la que los clientes encuentran al servidor de correo
-	FastAPIURL        string // URL del servicio de autenticación FastAPI
-	Almacenamiento    string // "archivo" (los correos sobreviven a un reinicio) o "memoria"
-	DatosRuta         string // archivo JSON donde se guardan los correos
-	GUIDireccion      string // dirección de la interfaz gráfica (ej. "127.0.0.1:9090" o "0.0.0.0:9090")
-	GUICertificado    string // opcional: certificado TLS para servir la interfaz por HTTPS
-	GUIClave          string // opcional: llave privada del certificado
+	ServidorDireccion string
+	ServidorURL       string
+	FastAPIURL        string
+	AuthTimeoutSeg    int
+	Almacenamiento    string
+	DatosRuta         string
+	ClaveCifrado      string
+	GUIDireccion      string
+	GUICertificado    string
+	GUIClave          string
 }
 
-// Cargar lee el archivo .env (si existe) y devuelve la configuración final.
-// Las variables de entorno ya definidas siempre tienen prioridad sobre el .env.
+// Cargar lee .env y devuelve la configuración unificada.
 func Cargar() Configuracion {
 	cargarArchivoEnv(".env")
+	cargarArchivoEnv(filepath.Join("..", ".env"))
 	if exe, err := os.Executable(); err == nil {
 		cargarArchivoEnv(filepath.Join(filepath.Dir(exe), ".env"))
 	}
+
+	timeout := 3
+	if v := valor("AUTH_TIMEOUT_SEG", ""); v != "" {
+		if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
+			timeout = parsed
+		}
+	}
+
 	return Configuracion{
-		ServidorDireccion: valor("SERVIDOR_DIRECCION", ":8080"),
-		ServidorURL:       strings.TrimRight(valor("SERVIDOR_URL", "http://127.0.0.1:8080"), "/"),
-		FastAPIURL:        strings.TrimRight(valor("FASTAPI_URL", "http://127.0.0.1:8000"), "/"),
+		ServidorDireccion: primerValor("0.0.0.0:8080", "SERVER_ADDR", "SERVIDOR_DIRECCION"),
+		ServidorURL:       strings.TrimRight(primerValor("http://127.0.0.1:8080", "CLIENT_SERVER_URL", "SERVIDOR_URL"), "/"),
+		FastAPIURL:        strings.TrimRight(primerValor("http://127.0.0.1:8000", "AUTH_URL", "FASTAPI_URL"), "/"),
+		AuthTimeoutSeg:    timeout,
 		Almacenamiento:    strings.ToLower(valor("ALMACENAMIENTO", "archivo")),
-		DatosRuta:         valor("DATOS_RUTA", filepath.Join("datos", "correos.json")),
-		GUIDireccion:      valor("GUI_DIRECCION", "127.0.0.1:9090"),
+		DatosRuta:         primerValor(filepath.Join("data", "correos.json"), "DATA_FILE", "DATOS_RUTA"),
+		ClaveCifrado:      valor("DATA_ENCRYPTION_KEY", "CLAVE_POR_DEFECTO_32_BYTES_2026!"),
+		GUIDireccion:      primerValor("127.0.0.1:9090", "GUI_ADDR", "GUI_DIRECCION"),
 		GUICertificado:    valor("GUI_TLS_CERT", ""),
 		GUIClave:          valor("GUI_TLS_KEY", ""),
 	}
+}
+
+func primerValor(porDefecto string, claves ...string) string {
+	for _, k := range claves {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
+		}
+	}
+	return porDefecto
 }
 
 func valor(clave, porDefecto string) string {
@@ -49,8 +71,6 @@ func valor(clave, porDefecto string) string {
 	return porDefecto
 }
 
-// cargarArchivoEnv define como variables de entorno las líneas CLAVE=valor del archivo,
-// sin pisar las que ya existan. Ignora comentarios (#) y líneas vacías.
 func cargarArchivoEnv(ruta string) {
 	f, err := os.Open(ruta)
 	if err != nil {
@@ -67,9 +87,10 @@ func cargarArchivoEnv(ruta string) {
 		if !ok {
 			continue
 		}
-		k, v = strings.TrimSpace(k), strings.Trim(strings.TrimSpace(v), `"'`)
+		k = strings.TrimSpace(k)
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
 		if _, existe := os.LookupEnv(k); !existe && k != "" {
-			os.Setenv(k, v)
+			_ = os.Setenv(k, v)
 		}
 	}
 }
