@@ -203,7 +203,7 @@ function campoClave(id, etiqueta) {
 function mostrarLogin(mensajeInicial, tipo) {
   estado.vista = 'login';
   const msg = h('div', { id: 'msg-login', role: 'alert', hidden: !mensajeInicial, class: 'mensaje-form ' + (tipo || 'error'), text: mensajeInicial ? etiquetar(tipo || 'error', mensajeInicial) : '' });
-  const usuario = h('input', { id: 'usuario', type: 'text', autocomplete: 'off', required: true });
+  const usuario = h('input', { id: 'usuario', type: 'text', autocomplete: 'off', required: true, placeholder: 'Ej.: alejandro.lopez97' });
   const boton = h('button', { class: 'btn btn-primario', type: 'submit' }, ico('login'), 'Iniciar sesión');
   const form = h('form', { class: 'form-login', novalidate: true, 'aria-labelledby': 'tit-login',
     onsubmit: async ev => {
@@ -234,7 +234,7 @@ function mostrarLogin(mensajeInicial, tipo) {
 function mostrarRegistro() {
   estado.vista = 'registro';
   const msg = h('div', { id: 'msg-registro', role: 'alert', hidden: true, class: 'mensaje-form error' });
-  const usuario = h('input', { id: 'usuario-nuevo', type: 'text', autocomplete: 'off', required: true });
+  const usuario = h('input', { id: 'usuario-nuevo', type: 'text', autocomplete: 'off', required: true, placeholder: 'Ej.: alejandro.lopez97', 'aria-describedby': 'ayuda-usuario-nuevo' });
   const rol = h('select', { id: 'rol-nuevo' },
     h('option', { value: 'operativo', text: 'Operativo' }),
     h('option', { value: 'administrativo', text: 'Administrativo' }),
@@ -257,6 +257,7 @@ function mostrarRegistro() {
     h('p', { class: 'subtitulo', text: 'Correos Internos (Go)' }),
     msg,
     h('div', { class: 'campo' }, h('label', { for: 'usuario-nuevo', text: 'Usuario nuevo' }), h('div', { class: 'entrada' }, ico('user'), usuario)),
+    h('p', { id: 'ayuda-usuario-nuevo', class: 'ayuda-campo', text: 'Formato: nombre.apellido seguido de los dos últimos dígitos de su cédula (por ejemplo, alejandro.lopez97).' }),
     campoClave('clave-nueva', 'Contraseña'),
     campoClave('clave-confirmar', 'Repita la contraseña'),
     h('p', { class: 'ayuda-campo', text: 'La contraseña debe tener al menos 10 caracteres, con mayúsculas, minúsculas, un número y un símbolo, y no puede incluir su usuario ni «123456».' }),
