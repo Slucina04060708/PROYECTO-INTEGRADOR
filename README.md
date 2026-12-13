@@ -25,8 +25,8 @@ Este proyecto consiste en el diseño e implementación de una aplicación client
 * https://drive.google.com/file/d/1fxkeK9a3nD_wC4BHaLp9tCqehMOz-OfU/view?usp=sharing
 
 ## Entregables por Fase
-* **Fase 3 POO:** https://drive.google.com/file/d/1-c-NxG_Ft8bFMtjgA_O3_mFTx7bPAO8c/view?usp=sharing
-* **Fase 4 POO:** https://drive.google.com/file/d/1LNoPnYBZIP3vGAYGH2SJouyv8TsD4Gdz/view?usp=drivesdk
+* **Fase 3 POO:** [Fase3_POO_Grupo_7.pdf](docs/Fase3_POO_Grupo_7.pdf)
+* **Fase 4 POO:** [Fase4_POO_Grupo7(3).pdf](docs/Fase4_POO_Grupo7(3).pdf)
 * **Interfaz POO:** [Interfaz_POO_Grupo7.pdf](docs/Interfaz_POO_Grupo7.pdf)
 ## Estructura de Carpetas del Proyecto
 
