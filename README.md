@@ -135,6 +135,7 @@ Copia `.env.example` a `.env` en la raíz del proyecto antes de ejecutar:
 * `DATA_FILE`: Ruta del almacenamiento cifrado (`data/correos.json`).
 * `AUTH_TIMEOUT_SEG`: Tiempo máximo de espera hacia FastAPI en segundos.
 * `DATA_ENCRYPTION_KEY`: Clave de 32 bytes para cifrado AES-256-GCM.
+* `GUI_ADDR`: Dirección y puerto local donde se sirve la interfaz gráfica web (`127.0.0.1:9090`).
 
 ### Ejecución de Pruebas
 
