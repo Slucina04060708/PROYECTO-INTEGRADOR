@@ -95,7 +95,7 @@ func (r *repoMemoriaMock) TotalCorreos() int {
 type authMock struct{}
 
 func (a *authMock) Autenticar(usuario, password string) (string, string, int, string) {
-	if usuario == "Camila.Paucar.01" && password == "1234" {
+	if usuario == "camila.paucar01" && password == "1234" {
 		return "tok-camila", "operativo", 200, "Autenticación exitosa"
 	}
 	if usuario == "Supervisor.Tecnico.00" && password == "admin" {
@@ -107,18 +107,18 @@ func (a *authMock) Autenticar(usuario, password string) (string, string, int, st
 func (a *authMock) ValidarToken(token string) (dominio.Usuario, error) {
 	switch token {
 	case "tok-camila":
-		return dominio.Usuario{ID: "Camila.Paucar.01", Rol: "operativo"}, nil
+		return dominio.Usuario{ID: "camila.paucar01", Rol: "operativo"}, nil
 	case "tok-santiago":
-		return dominio.Usuario{ID: "Santiago.Lucina.08", Rol: "operativo"}, nil
+		return dominio.Usuario{ID: "santiago.lucina08", Rol: "operativo"}, nil
 	case "tok-sup":
-		return dominio.Usuario{ID: "Supervisor.Tecnico.00", Rol: "supervisor"}, nil
+		return dominio.Usuario{ID: "supervisor.tecnico00", Rol: "supervisor"}, nil
 	default:
 		return dominio.Usuario{}, errors.New("token inválido o expirado")
 	}
 }
 
 func (a *authMock) ExisteUsuario(usuarioID string) bool {
-	return usuarioID == "Camila.Paucar.01" || usuarioID == "Santiago.Lucina.08"
+	return usuarioID == "camila.paucar01" || usuarioID == "santiago.lucina08"
 }
 
 // --- Pruebas Unitarias RF-SW-01 y RF-SW-02 ---
@@ -128,7 +128,7 @@ func TestLoginValidoEInvalido(t *testing.T) {
 
 	respOK := srv.Procesar(dominio.SolicitudCorreo{
 		Accion:   "login",
-		Usuario:  "Camila.Paucar.01",
+		Usuario:  "camila.paucar01",
 		Password: "1234",
 	})
 	if !respOK.Exito || respOK.Codigo != 200 || respOK.Token != "tok-camila" {
@@ -137,7 +137,7 @@ func TestLoginValidoEInvalido(t *testing.T) {
 
 	respFail := srv.Procesar(dominio.SolicitudCorreo{
 		Accion:   "login",
-		Usuario:  "Camila.Paucar.01",
+		Usuario:  "camila.paucar01",
 		Password: "mal",
 	})
 	if respFail.Exito || respFail.Codigo != 401 {
@@ -162,7 +162,7 @@ func TestFlujoCompletoCorreo(t *testing.T) {
 		Accion: "enviar",
 		Token:  "tok-camila",
 		Correo: dominio.Correo{
-			Destinatario: "Santiago.Lucina.08",
+			Destinatario: "santiago.lucina08",
 			Asunto:       "Prueba Fase 4",
 			Cuerpo:       "Mensaje de verificación",
 		},
@@ -217,7 +217,7 @@ func TestValidacionesYControlDeRoles(t *testing.T) {
 		Accion: "enviar",
 		Token:  "tok-camila",
 		Correo: dominio.Correo{
-			Destinatario: "Santiago.Lucina.08",
+			Destinatario: "santiago.lucina08",
 			Asunto:       "Sin cuerpo",
 			Cuerpo:       "   ",
 		},
@@ -231,7 +231,7 @@ func TestValidacionesYControlDeRoles(t *testing.T) {
 		Accion: "enviar",
 		Token:  "tok-camila",
 		Correo: dominio.Correo{
-			Destinatario: "Usuario.Inexistente.99",
+			Destinatario: "usuario.inexistente99",
 			Asunto:       "Hola",
 			Cuerpo:       "Contenido",
 		},
@@ -245,7 +245,7 @@ func TestValidacionesYControlDeRoles(t *testing.T) {
 		Accion: "enviar",
 		Token:  "tok-sup",
 		Correo: dominio.Correo{
-			Destinatario: "Camila.Paucar.01",
+			Destinatario: "camila.paucar01",
 			Asunto:       "Test",
 			Cuerpo:       "Test",
 		},

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 app = FastAPI(title="Servicio de Autenticacion")
 USUARIOS_DB = "base_usuarios.json"
 
-PATRON_USUARIO = re.compile(r"^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.\d{2}$")
+PATRON_USUARIO = re.compile(r"^[a-záéíóúñ]+\.[a-záéíóúñ]+\d{2}$")
 ROLES_VALIDOS = {"operativo", "administrativo", "supervisor"}
 
 tokens_activos = {}
@@ -37,7 +37,7 @@ def guardar_usuarios(data):
 
 def validar_formato_usuario(usuario: str):
     if not PATRON_USUARIO.match(usuario.strip()):
-        return False, "El usuario debe cumplir el formato Nombre.Apellido.XX (ej. Santiago.Lucina.08)."
+        return False, "El usuario debe cumplir el formato nombre.apellidoXX (ej. alejandro.lopez97)."
     return True, "OK"
 
 def validar_password_robusta(pwd: str, usuario: str):
@@ -53,7 +53,7 @@ def validar_password_robusta(pwd: str, usuario: str):
 
 @app.post("/register")
 def registrar(req: RegistroReq):
-    usuario = req.usuario.strip()
+    usuario = req.usuario.strip().lower()
     rol = req.rol.strip().lower()
 
     formato_ok, msg_formato = validar_formato_usuario(usuario)
@@ -84,7 +84,7 @@ def registrar(req: RegistroReq):
 
 @app.post("/login")
 def login(req: LoginReq):
-    usuario = req.usuario.strip()
+    usuario = req.usuario.strip().lower()
     formato_ok, msg_formato = validar_formato_usuario(usuario)
     if not formato_ok:
         raise HTTPException(status_code=400, detail=msg_formato)

@@ -14,8 +14,7 @@ import (
 	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/seguridad"
 )
 
-var patronUsuarioValido = regexp.MustCompile(`^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.\d{2}$`)
-
+var patronUsuarioValido = regexp.MustCompile(`^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]+\.[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]+\d{2}$`)
 type ServicioCorreo struct {
 	repo     almacenamiento.RepositorioCorreo
 	auth     seguridad.ValidadorAuth
@@ -48,7 +47,7 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 	if req.Accion == "login" {
 		usuarioLimpio := strings.TrimSpace(req.Usuario)
 		if !patronUsuarioValido.MatchString(usuarioLimpio) {
-			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Formato de usuario inválido. Use Nombre.Apellido.XX (ej. Santiago.Lucina.08)."}
+			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Formato de usuario inválido. Use nombre.apellidoXX (ej. alejandro.lopez97)."}
 		}
 		token, rol, code, msg := s.auth.Autenticar(usuarioLimpio, req.Password)
 		s.registrarAuditoria(fmt.Sprintf("LOGIN usuario=%s codigo=%d msg=%s", usuarioLimpio, code, msg))
@@ -74,7 +73,7 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Destinatario, asunto y cuerpo son obligatorios."}
 		}
 		if !patronUsuarioValido.MatchString(destinatario) {
-			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Formato de destinatario inválido. Use Nombre.Apellido.XX (ej. Camila.Paucar.01)."}
+			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Formato de destinatario inválido. Use nombre.apellidoXX (ej. alejandro.lopez97)."}
 		}
 		if !s.auth.ExisteUsuario(destinatario) {
 			return dominio.RespuestaServidor{Exito: false, Codigo: 404, Mensaje: "Destinatario no existe."}
