@@ -36,12 +36,11 @@ PROYECTO-INTEGRADOR/
 ├── app-go/
 │   ├── cmd/
 │   │   ├── client/
-│   │   │   └── main.go                  # Punto de entrada del cliente de consola (ConsolaCLI)
+│   │   │   └── main.go                  # Punto de entrada del cliente de consola
 │   │   ├── gui/
-│   │   │   ├── web/                     # Recursos estáticos HTML/CSS/JS de la interfaz gráfica
-│   │   │   ├── iniciar-todo.bat         # Script de arranque rápido en Windows
+│   │   │   ├── web/                     # Recursos estáticos (index.html, estilos.css, app.js)
 │   │   │   ├── LEEME.md                 # Guía rápida de uso de la interfaz web
-│   │   │   └── main.go                  # Punto de entrada del cliente con interfaz gráfica web
+│   │   │   └── main.go                  # Punto de entrada del servidor web de la interfaz gráfica
 │   │   └── server/
 │   │       └── main.go                  # Punto de entrada del servidor concurrente de correos
 │   ├── data/
@@ -50,26 +49,34 @@ PROYECTO-INTEGRADOR/
 │   │   ├── almacenamiento/
 │   │   │   ├── repositorio_archivo.go   # Persistencia cifrada en disco y escritura atómica (.tmp)
 │   │   │   └── repositorio.go           # Interfaz RepositorioCorreo y RepositorioMemoria
+│   │   ├── config/
+│   │   │   └── config.go                # Carga centralizada de variables de entorno
 │   │   ├── dominio/
 │   │   │   └── modelos.go               # Estructuras base (Usuario, Correo, SolicitudCorreo, RespuestaServidor)
 │   │   ├── negocio/
 │   │   │   ├── servicio_correo.go       # Reglas de negocio, control por roles y auditoría concurrente
 │   │   │   └── servicio_correo_test.go  # Pruebas unitarias automatizadas del paquete negocio
 │   │   ├── red/
-│   │   │   ├── cliente.go               # Lógica de comunicación TCP/HTTP del cliente
-│   │   │   ├── consola.go               # Menús e interacción del cliente en consola
-│   │   │   └── servidor.go              # Servidor TCP/HTTP concurrente con goroutines y recover()
+│   │   │   ├── cliente/
+│   │   │   │   └── cliente.go           # Lógica de comunicación HTTP del cliente
+│   │   │   └── servidor/
+│   │   │       └── servidor.go          # Servidor HTTP concurrente con goroutines y recover()
 │   │   └── seguridad/
 │   │       └── cliente_fastapi.go       # Cliente HTTP para validación de tokens contra FastAPI
+│   ├── construir.bat                    # Script de compilación en Windows
+│   ├── construir.sh                     # Script de compilación en Linux/macOS
 │   └── go.mod                           # Definición del módulo y dependencias en Go
 ├── auth-service/
-│   ├── app/                             # Lógica, rutas y modelos del microservicio en FastAPI
-│   └── requirements.txt                 # Dependencias de Python (FastAPI, Uvicorn, etc.)
+│   ├── app/
+│   │   └── main.py                      # Rutas, políticas de contraseña y validación de usuarios en FastAPI
+│   ├── tests/                           # Pruebas del servicio de autenticación
+│   └── requirements.txt                 # Dependencias de Python (FastAPI, Uvicorn, bcrypt, etc.)
 ├── docs/
 │   ├── Fase3_POO_Grupo_7.pdf            # Entregable técnico de la Fase 3
 │   ├── Fase4_POO_Grupo7.pdf             # Entregable técnico final de la Fase 4
-│   └── ...                              # Diagramas UML, topologías Packet Tracer y entregables previos
-├── .env.example                         # Plantilla de variables de entorno para servidor y cliente
+│   ├── Interfaz_POO_Grupo7.pdf          # Entregable de interfaz gráfica y correcciones de Fase 4
+│   └── ...                              # Diagramas UML y entregables previos
+├── .env.example                         # Plantilla única de variables de entorno para servidor y cliente
 ├── .gitignore                           # Exclusión de archivos sensibles (.env, binarios, datos locales)
 ├── LICENSE                              # Licencia del repositorio
 └── README.md                            # Documentación general y guía de ejecución
