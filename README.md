@@ -145,6 +145,24 @@ Copia `.env.example` a `.env` en la raíz del proyecto antes de ejecutar:
 cd app-go
 go test -v ./...
 ```
+### Mejoras tras pruebas con nuevos usuarios
+
+En las pruebas de usabilidad, una persona externa al grupo preguntó cómo debía
+escribirse el nombre de usuario y por qué no llevaba un dominio como el de un
+correo comercial. Para resolverlo se agregó una guía visible en la interfaz:
+
+- **Placeholder en el login:** el campo *Usuario* muestra el ejemplo
+  `Ej.: alejandro.lopez97` mientras está vacío. El formato es
+  `nombre.apellido` seguido de los dos últimos dígitos de la cédula, lo que
+  permite distinguir a dos personas con el mismo nombre.
+- **Placeholder y texto de ayuda en "Crear una cuenta":** el campo *Usuario nuevo*
+  muestra el mismo ejemplo y, debajo, una línea fija que explica el formato.
+  Está enlazada al campo con `aria-describedby` para que los lectores de pantalla
+  también la lean.
+- **Contraste del placeholder:** se definió su color en `estilos.css`
+  (`input::placeholder`) con el mismo gris del texto secundario, para que se
+  lea bien.
+  
 ## Licencia
 Este proyecto se distribuye bajo la **Licencia MIT**. Consulta el archivo [LICENSE](LICENSE) en la raíz del repositorio para conocer los términos completos de uso, modificación y distribución.
 
