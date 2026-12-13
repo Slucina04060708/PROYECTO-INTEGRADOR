@@ -6,6 +6,9 @@ from pydantic import BaseModel
 app = FastAPI(title="Servicio de Autenticacion")
 USUARIOS_DB = "base_usuarios.json"
 
+PATRON_USUARIO = re.compile(r"^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.\d{2}$")
+ROLES_VALIDOS = {"operativo", "administrativo", "supervisor"}
+
 tokens_activos = {}
 sesion_por_usuario = {}
 intentos_fallidos = {}
@@ -25,12 +28,17 @@ class TokenReq(BaseModel):
 def cargar_usuarios():
     if not os.path.exists(USUARIOS_DB):
         return {}
-    with open(USUARIOS_DB, "r") as f:
+    with open(USUARIOS_DB, "r", encoding="utf-8") as f:
         return json.load(f)
 
 def guardar_usuarios(data):
-    with open(USUARIOS_DB, "w") as f:
-        json.dump(data, f, indent=4)
+    with open(USUARIOS_DB, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=4, ensure_ascii=False)
+
+def validar_formato_usuario(usuario: str):
+    if not PATRON_USUARIO.match(usuario.strip()):
+        return False, "El usuario debe cumplir el formato Nombre.Apellido.XX (ej. Santiago.Lucina.08)."
+    return True, "OK"
 
 def validar_password_robusta(pwd: str, usuario: str):
     if len(pwd) < 10:
@@ -45,61 +53,76 @@ def validar_password_robusta(pwd: str, usuario: str):
 
 @app.post("/register")
 def registrar(req: RegistroReq):
+    usuario = req.usuario.strip()
+    rol = req.rol.strip().lower()
+
+    formato_ok, msg_formato = validar_formato_usuario(usuario)
+    if not formato_ok:
+        raise HTTPException(status_code=400, detail=msg_formato)
+
+    if rol not in ROLES_VALIDOS:
+        raise HTTPException(status_code=400, detail="Rol inválido. Use: operativo, administrativo o supervisor.")
+
     usuarios = cargar_usuarios()
-    if req.usuario in usuarios:
+    if usuario in usuarios:
         raise HTTPException(status_code=400, detail="El usuario ya existe.")
-    
-    valido, msg = validar_password_robusta(req.password, req.usuario)
+
+    valido, msg = validar_password_robusta(req.password, usuario)
     if not valido:
         raise HTTPException(status_code=400, detail=f"[C-01] Política rechazada: {msg}")
 
     salt = bcrypt.gensalt(rounds=12)
     hashed = bcrypt.hashpw(req.password.encode("utf-8"), salt).decode("utf-8")
 
-    usuarios[req.usuario] = {
-        "usuario": req.usuario,
+    usuarios[usuario] = {
+        "usuario": usuario,
         "password_hash": hashed,
-        "rol": req.rol
+        "rol": rol
     }
     guardar_usuarios(usuarios)
-    return {"mensaje": f"Usuario {req.usuario} creado con éxito", "rol": req.rol}
+    return {"mensaje": f"Usuario {usuario} creado con éxito", "rol": rol}
 
 @app.post("/login")
 def login(req: LoginReq):
+    usuario = req.usuario.strip()
+    formato_ok, msg_formato = validar_formato_usuario(usuario)
+    if not formato_ok:
+        raise HTTPException(status_code=400, detail=msg_formato)
+
     ahora = time.time()
-    estado_bloqueo = intentos_fallidos.get(req.usuario, {"conteo": 0, "bloqueado_hasta": 0})
+    estado_bloqueo = intentos_fallidos.get(usuario, {"conteo": 0, "bloqueado_hasta": 0})
 
     if estado_bloqueo["bloqueado_hasta"] > ahora:
         restante = int(estado_bloqueo["bloqueado_hasta"] - ahora)
         raise HTTPException(status_code=403, detail=f"[C-03] Cuenta bloqueada temporalmente. Reintente en {restante}s.")
 
     usuarios = cargar_usuarios()
-    user_data = usuarios.get(req.usuario)
+    user_data = usuarios.get(usuario)
 
     if not user_data or not bcrypt.checkpw(req.password.encode("utf-8"), user_data["password_hash"].encode("utf-8")):
         estado_bloqueo["conteo"] += 1
         if estado_bloqueo["conteo"] >= 3:
             estado_bloqueo["bloqueado_hasta"] = ahora + 900
-            intentos_fallidos[req.usuario] = estado_bloqueo
+            intentos_fallidos[usuario] = estado_bloqueo
             raise HTTPException(status_code=403, detail="[C-03] Límite de 3 intentos alcanzado. Cuenta bloqueada 15 min.")
-        intentos_fallidos[req.usuario] = estado_bloqueo
+        intentos_fallidos[usuario] = estado_bloqueo
         raise HTTPException(status_code=401, detail=f"Credenciales inválidas (Intento {estado_bloqueo['conteo']}/3).")
 
-    intentos_fallidos[req.usuario] = {"conteo": 0, "bloqueado_hasta": 0}
+    intentos_fallidos[usuario] = {"conteo": 0, "bloqueado_hasta": 0}
 
-    if req.usuario in sesion_por_usuario:
-        token_viejo = sesion_por_usuario[req.usuario]
+    if usuario in sesion_por_usuario:
+        token_viejo = sesion_por_usuario[usuario]
         tokens_activos.pop(token_viejo, None)
 
     nuevo_token = secrets.token_hex(24)
     tokens_activos[nuevo_token] = {
-        "usuario": req.usuario,
+        "usuario": usuario,
         "rol": user_data["rol"],
         "expira": ahora + 3600
     }
-    sesion_por_usuario[req.usuario] = nuevo_token
+    sesion_por_usuario[usuario] = nuevo_token
 
-    return {"token": nuevo_token, "usuario": req.usuario, "rol": user_data["rol"]}
+    return {"token": nuevo_token, "usuario": usuario, "rol": user_data["rol"]}
 
 @app.post("/validar-token")
 def validar_token(req: TokenReq):

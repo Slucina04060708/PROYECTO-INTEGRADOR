@@ -95,10 +95,10 @@ func (r *repoMemoriaMock) TotalCorreos() int {
 type authMock struct{}
 
 func (a *authMock) Autenticar(usuario, password string) (string, string, int, string) {
-	if usuario == "camila@uide.edu.ec" && password == "1234" {
-		return "tok-camila", "colaborador", 200, "Autenticación exitosa"
+	if usuario == "Camila.Paucar.01" && password == "1234" {
+		return "tok-camila", "operativo", 200, "Autenticación exitosa"
 	}
-	if usuario == "supervisor@uide.edu.ec" && password == "admin" {
+	if usuario == "Supervisor.Tecnico.00" && password == "admin" {
 		return "tok-sup", "supervisor", 200, "Autenticación exitosa"
 	}
 	return "", "", 401, "Credenciales inválidas"
@@ -107,18 +107,18 @@ func (a *authMock) Autenticar(usuario, password string) (string, string, int, st
 func (a *authMock) ValidarToken(token string) (dominio.Usuario, error) {
 	switch token {
 	case "tok-camila":
-		return dominio.Usuario{ID: "camila@uide.edu.ec", Rol: "colaborador"}, nil
+		return dominio.Usuario{ID: "Camila.Paucar.01", Rol: "operativo"}, nil
 	case "tok-santiago":
-		return dominio.Usuario{ID: "santiago@uide.edu.ec", Rol: "colaborador"}, nil
+		return dominio.Usuario{ID: "Santiago.Lucina.08", Rol: "operativo"}, nil
 	case "tok-sup":
-		return dominio.Usuario{ID: "supervisor@uide.edu.ec", Rol: "supervisor"}, nil
+		return dominio.Usuario{ID: "Supervisor.Tecnico.00", Rol: "supervisor"}, nil
 	default:
 		return dominio.Usuario{}, errors.New("token inválido o expirado")
 	}
 }
 
 func (a *authMock) ExisteUsuario(usuarioID string) bool {
-	return usuarioID == "camila@uide.edu.ec" || usuarioID == "santiago@uide.edu.ec"
+	return usuarioID == "Camila.Paucar.01" || usuarioID == "Santiago.Lucina.08"
 }
 
 // --- Pruebas Unitarias RF-SW-01 y RF-SW-02 ---
@@ -128,7 +128,7 @@ func TestLoginValidoEInvalido(t *testing.T) {
 
 	respOK := srv.Procesar(dominio.SolicitudCorreo{
 		Accion:   "login",
-		Usuario:  "camila@uide.edu.ec",
+		Usuario:  "Camila.Paucar.01",
 		Password: "1234",
 	})
 	if !respOK.Exito || respOK.Codigo != 200 || respOK.Token != "tok-camila" {
@@ -137,11 +137,20 @@ func TestLoginValidoEInvalido(t *testing.T) {
 
 	respFail := srv.Procesar(dominio.SolicitudCorreo{
 		Accion:   "login",
-		Usuario:  "camila@uide.edu.ec",
+		Usuario:  "Camila.Paucar.01",
 		Password: "mal",
 	})
 	if respFail.Exito || respFail.Codigo != 401 {
 		t.Fatalf("esperado rechazo 401, obtenido: %+v", respFail)
+	}
+
+	respFormato := srv.Procesar(dominio.SolicitudCorreo{
+		Accion:   "login",
+		Usuario:  "camila@uide.edu.ec",
+		Password: "1234",
+	})
+	if respFormato.Exito || respFormato.Codigo != 400 {
+		t.Fatalf("esperado rechazo 400 por formato inválido, obtenido: %+v", respFormato)
 	}
 }
 
@@ -153,7 +162,7 @@ func TestFlujoCompletoCorreo(t *testing.T) {
 		Accion: "enviar",
 		Token:  "tok-camila",
 		Correo: dominio.Correo{
-			Destinatario: "santiago@uide.edu.ec",
+			Destinatario: "Santiago.Lucina.08",
 			Asunto:       "Prueba Fase 4",
 			Cuerpo:       "Mensaje de verificación",
 		},
@@ -208,7 +217,7 @@ func TestValidacionesYControlDeRoles(t *testing.T) {
 		Accion: "enviar",
 		Token:  "tok-camila",
 		Correo: dominio.Correo{
-			Destinatario: "santiago@uide.edu.ec",
+			Destinatario: "Santiago.Lucina.08",
 			Asunto:       "Sin cuerpo",
 			Cuerpo:       "   ",
 		},
@@ -217,12 +226,12 @@ func TestValidacionesYControlDeRoles(t *testing.T) {
 		t.Fatalf("esperado 400 por cuerpo vacío, obtenido: %+v", respVacio)
 	}
 
-	// Destinatario inexistente -> 404
+	// Destinatario inexistente con formato válido -> 404
 	resp404 := srv.Procesar(dominio.SolicitudCorreo{
 		Accion: "enviar",
 		Token:  "tok-camila",
 		Correo: dominio.Correo{
-			Destinatario: "noexiste@uide.edu.ec",
+			Destinatario: "Usuario.Inexistente.99",
 			Asunto:       "Hola",
 			Cuerpo:       "Contenido",
 		},
@@ -236,7 +245,7 @@ func TestValidacionesYControlDeRoles(t *testing.T) {
 		Accion: "enviar",
 		Token:  "tok-sup",
 		Correo: dominio.Correo{
-			Destinatario: "camila@uide.edu.ec",
+			Destinatario: "Camila.Paucar.01",
 			Asunto:       "Test",
 			Cuerpo:       "Test",
 		},

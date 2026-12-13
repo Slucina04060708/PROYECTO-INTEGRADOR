@@ -3,6 +3,7 @@ package negocio
 import (
 	"fmt"
 	"log"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -12,6 +13,8 @@ import (
 	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/dominio"
 	"github.com/Slucina04060708/PROYECTO-INTEGRADOR/app-go/internal/seguridad"
 )
+
+var patronUsuarioValido = regexp.MustCompile(`^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.\d{2}$`)
 
 type ServicioCorreo struct {
 	repo     almacenamiento.RepositorioCorreo
@@ -43,8 +46,12 @@ func (s *ServicioCorreo) registrarAuditoria(evento string) {
 
 func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.RespuestaServidor {
 	if req.Accion == "login" {
-		token, rol, code, msg := s.auth.Autenticar(req.Usuario, req.Password)
-		s.registrarAuditoria(fmt.Sprintf("LOGIN usuario=%s codigo=%d msg=%s", req.Usuario, code, msg))
+		usuarioLimpio := strings.TrimSpace(req.Usuario)
+		if !patronUsuarioValido.MatchString(usuarioLimpio) {
+			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Formato de usuario inválido. Use Nombre.Apellido.XX (ej. Santiago.Lucina.08)."}
+		}
+		token, rol, code, msg := s.auth.Autenticar(usuarioLimpio, req.Password)
+		s.registrarAuditoria(fmt.Sprintf("LOGIN usuario=%s codigo=%d msg=%s", usuarioLimpio, code, msg))
 		return dominio.RespuestaServidor{Exito: code == 200, Codigo: code, Mensaje: msg, Token: token, Rol: rol}
 	}
 
@@ -60,22 +67,27 @@ func (s *ServicioCorreo) Procesar(req dominio.SolicitudCorreo) dominio.Respuesta
 			s.registrarAuditoria(fmt.Sprintf("403_FORBIDDEN usuario=%s rol=%s intento=enviar", usr.ID, usr.Rol))
 			return dominio.RespuestaServidor{Exito: false, Codigo: 403, Mensaje: "[C-04] Acceso denegado: el rol supervisor no puede enviar correos operativos."}
 		}
-		if strings.TrimSpace(req.Correo.Destinatario) == "" ||
+		destinatario := strings.TrimSpace(req.Correo.Destinatario)
+		if destinatario == "" ||
 			strings.TrimSpace(req.Correo.Asunto) == "" ||
 			strings.TrimSpace(req.Correo.Cuerpo) == "" {
 			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Destinatario, asunto y cuerpo son obligatorios."}
 		}
-		if !s.auth.ExisteUsuario(req.Correo.Destinatario) {
+		if !patronUsuarioValido.MatchString(destinatario) {
+			return dominio.RespuestaServidor{Exito: false, Codigo: 400, Mensaje: "Formato de destinatario inválido. Use Nombre.Apellido.XX (ej. Camila.Paucar.01)."}
+		}
+		if !s.auth.ExisteUsuario(destinatario) {
 			return dominio.RespuestaServidor{Exito: false, Codigo: 404, Mensaje: "Destinatario no existe."}
 		}
 		id := fmt.Sprintf("MSG-%03d", atomic.AddUint64(&s.contador, 1))
 		req.Correo.ID = id
 		req.Correo.Remitente = usr.ID
+		req.Correo.Destinatario = destinatario
 		req.Correo.FechaEnvio = time.Now()
 		if err := s.repo.Guardar(req.Correo); err != nil {
 			return dominio.RespuestaServidor{Exito: false, Codigo: 500, Mensaje: "Error interno al persistir el correo."}
 		}
-		s.registrarAuditoria(fmt.Sprintf("CORREO_ENVIADO id=%s de=%s para=%s", id, usr.ID, req.Correo.Destinatario))
+		s.registrarAuditoria(fmt.Sprintf("CORREO_ENVIADO id=%s de=%s para=%s", id, usr.ID, destinatario))
 		return dominio.RespuestaServidor{Exito: true, Codigo: 200, Mensaje: "Correo enviado con ID " + id}
 
 	case "entrada":
