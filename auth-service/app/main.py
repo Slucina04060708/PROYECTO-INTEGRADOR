@@ -53,6 +53,12 @@ def validar_password_robusta(pwd: str, usuario: str):
 
 @app.post("/register")
 def registrar(req: RegistroReq):
+    # El registro público no puede crear cuentas privilegiadas.
+    if req.rol.strip().lower() == "supervisor":
+        raise HTTPException(status_code=403, detail="El rol supervisor solo puede asignarlo el administrador del servidor.")
+    return crear_usuario(req)
+
+def crear_usuario(req: RegistroReq):
     usuario = req.usuario.strip().lower()
     rol = req.rol.strip().lower()
 

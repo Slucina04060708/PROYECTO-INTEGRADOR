@@ -52,7 +52,7 @@ const (
 )
 
 // rolesRegistro son los roles que el cliente de consola ofrece al registrar (y que FastAPI recibe).
-var rolesRegistro = map[string]bool{"operativo": true, "administrativo": true, "supervisor": true}
+var rolesRegistro = map[string]bool{"operativo": true, "administrativo": true}
 
 // clienteFastAPI tiene tiempo de espera para que un FastAPI caído no deje colgada la pantalla.
 var clienteFastAPI = &http.Client{Timeout: 5 * time.Second}
@@ -281,7 +281,7 @@ func (p *pasarela) manejarRegistro(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !rolesRegistro[req.Rol] {
-		errorGUI(w, 400, "Elija un rol válido (operativo, administrativo o supervisor).")
+		errorGUI(w, 400, "Elija un rol válido (operativo o administrativo).")
 		return
 	}
 	cuerpo, _ := json.Marshal(map[string]string{"usuario": req.Usuario, "password": req.Password, "rol": req.Rol})

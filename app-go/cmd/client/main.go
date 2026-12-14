@@ -106,7 +106,7 @@ func main() {
 				fmt.Println("\n--- REGISTRO DE USUARIO (Política C-01) ---")
 				usr := leerLinea(scanner, "Nuevo usuario: ")
 				pwd := leerLinea(scanner, "Contraseña: ")
-				rol := leerLinea(scanner, "Rol (operativo / administrativo / supervisor): ")
+				rol := leerLinea(scanner, "Rol (operativo / administrativo): ")
 				registrarEnFastAPI(authURL, usr, pwd, rol)
 				continue
 			}

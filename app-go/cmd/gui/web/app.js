@@ -237,8 +237,7 @@ function mostrarRegistro() {
   const usuario = h('input', { id: 'usuario-nuevo', type: 'text', autocomplete: 'off', required: true, placeholder: 'Ej.: alejandro.lopez97', 'aria-describedby': 'ayuda-usuario-nuevo' });
   const rol = h('select', { id: 'rol-nuevo' },
     h('option', { value: 'operativo', text: 'Operativo' }),
-    h('option', { value: 'administrativo', text: 'Administrativo' }),
-    h('option', { value: 'supervisor', text: 'Supervisor (solo auditoría)' }));
+    h('option', { value: 'administrativo', text: 'Administrativo' }));
   const boton = h('button', { class: 'btn btn-primario', type: 'submit' }, ico('user'), 'Crear cuenta');
   const form = h('form', { class: 'form-login', novalidate: true, 'aria-labelledby': 'tit-registro',
     onsubmit: async ev => {
